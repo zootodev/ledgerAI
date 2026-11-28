@@ -19,6 +19,7 @@ import { categoryMatchesRowType } from "@/lib/ai/rules";
 import { persistLearnedRules } from "@/lib/services/rules";
 import type { CategoryRuleLearnInput } from "@/lib/validation/rules";
 import { canonicalAmount } from "@/lib/import/dedupe";
+import { withStatementDefault } from "@/lib/business/account-holders";
 import type {
   ImportCategoryOption,
   ImportException,
@@ -190,6 +191,21 @@ export async function commitImport(
     holderName: user.name ?? null,
     businessName: business.name,
   });
+
+  // Statement header defaults are captured at import time, but an owner's
+  // explicit Settings list always wins and is never overwritten.
+  const businessRow = await prisma.business.findUnique({
+    where: { id: business.id },
+    select: { accountHolderNames: true },
+  });
+  const accountHolderNames = withStatementDefault(
+    businessRow?.accountHolderNames ?? [],
+    [
+      parses.statement?.accountName,
+      ...prepared.sections.map((section) => section.header?.accountName),
+    ],
+  );
+
   if (prepared.reconciliation?.requiresAcknowledgement && !input.acknowledgeReconciliation) {
     throw new Error(
       prepared.reconciliation.message ??
@@ -352,6 +368,12 @@ export async function commitImport(
   }
 
   const importId = await prisma.$transaction(async (tx) => {
+    if (accountHolderNames.length > 0 && (businessRow?.accountHolderNames?.length ?? 0) === 0) {
+      await tx.business.update({
+        where: { id: business.id },
+        data: { accountHolderNames },
+      });
+    }
     if (toCreate.length > 0) {
       await tx.transaction.createMany({ data: toCreate });
     }

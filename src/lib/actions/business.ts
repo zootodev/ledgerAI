@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { parseAccountHolderNames } from "@/lib/business/account-holders";
 import {
   getBusinessProfile,
   updateBusiness,
@@ -29,10 +30,17 @@ export async function updateBusinessAction(
   };
 
   try {
-    // The share form does not edit goals, and the update schema defaults them
-    // to [] — so carry the current goals through to avoid wiping them.
+    // The share form does not edit goals. Carry them through so validation's
+    // default [] never wipes them. Holder names come from this form, but an
+    // older client that omits the field must not clear a configured list.
     const current = await getBusinessProfile();
-    await updateBusiness({ ...input, goals: current.goals });
+    const namesField = formData.get("accountHolderNames");
+    await updateBusiness({
+      ...input,
+      goals: current.goals,
+      accountHolderNames:
+        namesField === null ? current.accountHolderNames : parseAccountHolderNames(String(namesField)),
+    });
     revalidatePath("/settings/business");
     return { ok: true };
   } catch (e) {

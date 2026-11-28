@@ -34,6 +34,7 @@ describe("Overview banner copy", () => {
     const html = renderToStaticMarkup(await OverviewActionItems());
 
     expect(html).toContain("2 transactions in 1 group need a quick check");
+    expect(html).toContain("need a quick check, about 1 minute.");
     expect(html).toContain('href="/review"');
     expect(html).toContain("Start review");
     expect(html).toContain('href="/transactions?lowConfidence=1"');
@@ -41,5 +42,19 @@ describe("Overview banner copy", () => {
     expect(html).toContain("hark-test-import.csv");
     expect(html).toContain("1 of 1 row");
     expect(html).not.toContain(".csv1 of 1 row");
+  });
+
+  it("estimates about five seconds per group instead of a fixed two minutes", async () => {
+    vi.mocked(getOverviewActionItems).mockResolvedValue({
+      uncategorizedCount: 0,
+      lowConfidenceCount: 213,
+      lowConfidenceGroups: 85,
+      latestImport: null,
+    } as never);
+
+    const html = renderToStaticMarkup(await OverviewActionItems());
+
+    expect(html).toContain("need a quick check, about 7 minutes.");
+    expect(html).not.toContain("about 2 minutes");
   });
 });

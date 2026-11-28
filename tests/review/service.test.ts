@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   businessId: "biz-a",
   rows: [] as Array<Record<string, unknown>>,
   rules: [] as Array<Record<string, unknown>>,
+  holderNames: [] as string[],
 }));
 
 vi.mock("@/lib/services/rules", () => ({
@@ -40,6 +41,7 @@ import { requireAuthContext } from "@/lib/services/auth-context";
 import {
   applyReviewAction,
   listReviewGroups,
+  markOwnTransferGroup,
   undoReviewAction,
 } from "@/lib/services/review";
 import { signUndoToken } from "@/lib/review/undo-token";
@@ -160,6 +162,9 @@ const prisma = {
       return { count: before - state.rules.length };
     }),
   },
+  business: {
+    findUnique: vi.fn(async () => ({ accountHolderNames: [...state.holderNames] })),
+  },
 };
 
 const prismaDb = prisma as typeof prisma & {
@@ -171,6 +176,7 @@ beforeEach(() => {
   state.businessId = "biz-a";
   state.rows = [];
   state.rules = [];
+  state.holderNames = [];
   vi.mocked(requireAuthContext).mockImplementation(async () => ({
     prisma,
     business: { id: state.businessId, name: "A", currency: "NGN" },
@@ -365,5 +371,64 @@ describe("grouped review service", () => {
     });
     await expect(undoReviewAction(foreignToken)).rejects.toThrow("Not authorised");
     expect(state.rows[0].aiConfidence).not.toBeNull();
+  });
+
+  it("marks an own-account transfer group and restores its type/category on undo", async () => {
+    state.holderNames = ["Joshua Ifeoluwani Olufunmilayo"];
+    state.rows = [
+      makeRow({
+        id: "own-a",
+        description: "Inward Transfer Joshua Ifeoluwani Olufunmilayo 2179 United Bank",
+        amount: decimal(50),
+        aiCategory: "Transfer",
+        type: "income",
+      }),
+      makeRow({
+        id: "own-b",
+        description: "Inward Transfer Olufunmilayo Ifeoluwani Joshua 805 Paycom OPAY Transf",
+        amount: decimal(25),
+        aiCategory: "Transfer",
+        type: "income",
+      }),
+    ];
+
+    const listed = await listReviewGroups();
+    expect(listed.groups).toHaveLength(1);
+    expect(listed.groups[0].ownTransfer).toBe(true);
+    expect(listed.groups[0].transfer?.direction).toBe("from");
+
+    const result = await markOwnTransferGroup({ groupKey: listed.groups[0].key });
+    expect(result.affected).toBe(2);
+    expect(result.total).toBe(75);
+    expect(state.rows.every((row) => row.type === "transfer")).toBe(true);
+    expect(state.rows.every((row) => row.categoryId === null)).toBe(true);
+    expect(state.rows.every((row) => row.aiConfidence === null)).toBe(true);
+
+    expect(await undoReviewAction(result.undoToken)).toBe(2);
+    expect(state.rows.every((row) => row.type === "income")).toBe(true);
+    expect(state.rows.every((row) => row.categoryId === FOOD)).toBe(true);
+    for (const row of state.rows) {
+      expect((row.aiConfidence as { toString(): string }).toString()).toBe("0.4000");
+    }
+  });
+
+  it("refuses own-transfer marking for a sender outside account holder names", async () => {
+    state.holderNames = ["Someone Else"];
+    state.rows = [
+      makeRow({
+        id: "customer",
+        description: "Inward Transfer From Foluke Janet Olufunmilayo",
+        amount: decimal(100),
+        aiCategory: "Transfer",
+        type: "income",
+      }),
+    ];
+    const key = (await listReviewGroups()).groups[0].key;
+
+    await expect(markOwnTransferGroup({ groupKey: key })).rejects.toThrow(
+      "not a transfer from one of your own accounts",
+    );
+    expect(state.rows[0].type).toBe("income");
+    expect(state.rows[0].categoryId).toBe(FOOD);
   });
 });

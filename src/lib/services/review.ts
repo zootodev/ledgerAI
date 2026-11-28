@@ -17,6 +17,7 @@ import {
   type ReviewGroup,
   type ReviewRowInput,
 } from "@/lib/review/groups";
+import { matchesAccountHolder } from "@/lib/review/names";
 import {
   signUndoToken,
   verifyUndoToken,
@@ -79,6 +80,14 @@ async function loadLowConfidenceRows(
   }));
 }
 
+async function loadAccountHolderNames(db: ReviewDb, businessId: string): Promise<string[]> {
+  const row = await db.business.findUnique({
+    where: { id: businessId },
+    select: { accountHolderNames: true },
+  });
+  return row?.accountHolderNames ?? [];
+}
+
 /** All grouped rows for the current tenant, with 10-at-a-time pagination. */
 export async function listReviewGroups(
   offset = 0,
@@ -86,7 +95,13 @@ export async function listReviewGroups(
 ): Promise<ReviewListResult> {
   const { prisma, business } = await requireAuthContext();
   const rows = await loadLowConfidenceRows(prisma as ReviewDb, business.id);
-  const groups = groupLowConfidenceRows(rows);
+  const holderNames = await loadAccountHolderNames(prisma as ReviewDb, business.id);
+  const groups = groupLowConfidenceRows(rows).map((group) => ({
+    ...group,
+    ownTransfer: Boolean(
+      group.transfer && matchesAccountHolder(group.transfer.counterparty, holderNames),
+    ),
+  }));
   const safeOffset = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
   const safeSize = Number.isFinite(pageSize) && pageSize > 0 ? Math.floor(pageSize) : REVIEW_PAGE_SIZE;
   return {
@@ -115,6 +130,16 @@ export interface ReviewApplyInput {
 export interface ReviewApplyResult {
   affected: number;
   clearedByCascade: number;
+  undoToken: string;
+}
+
+export interface OwnTransferInput {
+  groupKey?: string;
+}
+
+export interface OwnTransferResult {
+  affected: number;
+  total: number;
   undoToken: string;
 }
 
@@ -323,6 +348,7 @@ export async function applyReviewAction(
       id: row.id,
       categoryId: row.categoryId,
       aiConfidence: row.aiConfidenceRaw,
+      type: row.type,
     }));
     const ids = targets.map((row) => row.id);
 
@@ -353,6 +379,68 @@ export async function applyReviewAction(
   });
 }
 
+/**
+ * Explicit exception to "review never changes type": mark a whole transfer
+ * group as the owner's own money moving between accounts. Still tenant-scoped,
+ * still one transaction, and still covered by the signed undo snapshot.
+ */
+export async function markOwnTransferGroup(
+  input: OwnTransferInput,
+): Promise<OwnTransferResult> {
+  const { prisma, business } = await requireAuthContext();
+
+  return prisma.$transaction(
+    async (tx) => {
+      const [rows, holderNames] = await Promise.all([
+        loadLowConfidenceRows(tx, business.id),
+        loadAccountHolderNames(tx, business.id),
+      ]);
+      if (!input.groupKey) throw new Error("Choose a review group.");
+      const group = groupLowConfidenceRows(rows).find((item) => item.key === input.groupKey);
+      if (!group) throw new Error("That review group is no longer available.");
+      if (
+        !group.transfer ||
+        group.transfer.direction !== "from" ||
+        !matchesAccountHolder(group.transfer.counterparty, holderNames)
+      ) {
+        throw new Error("This group is not a transfer from one of your own accounts.");
+      }
+
+      const storedById = new Map(rows.map((row) => [row.id, row]));
+      const ids = group.rows.map((row) => row.id);
+      const changes: ReviewChange[] = group.rows.map((row) => {
+        const stored = storedById.get(row.id)!;
+        return {
+          id: row.id,
+          categoryId: stored.categoryId,
+          aiConfidence: stored.aiConfidenceRaw,
+          type: stored.type,
+        };
+      });
+      const updated = await tx.transaction.updateMany({
+        where: { businessId: business.id, id: { in: ids } },
+        data: { type: "transfer", categoryId: null, aiConfidence: null },
+      });
+      if (updated.count !== ids.length) {
+        throw new Error("Some rows moved out of Review; refresh and try again.");
+      }
+
+      return {
+        affected: ids.length,
+        total: group.totalAmount,
+        undoToken: signUndoToken({
+          businessId: business.id,
+          createdAt: Date.now(),
+          changes,
+          cascaded: [],
+          rule: null,
+        }),
+      };
+    },
+    { timeout: 300_000, maxWait: 30_000 },
+  );
+}
+
 /** Restore category + confidence for EVERY altered row and undo the rule. */
 export async function undoReviewAction(token: string | undefined): Promise<number> {
   const payload = verifyUndoToken(token);
@@ -368,7 +456,7 @@ export async function undoReviewAction(token: string | undefined): Promise<numbe
     // previous pair so a large group needs one write, not one write per row.
     const batches = new Map<string, ReviewChange[]>();
     for (const change of allChanges) {
-      const key = `${change.categoryId ?? "\u0000"}::${change.aiConfidence ?? "\u0000"}`;
+      const key = `${change.categoryId ?? "\u0000"}::${change.aiConfidence ?? "\u0000"}::${change.type ?? ""}`;
       const batch = batches.get(key);
       if (batch) batch.push(change);
       else batches.set(key, [change]);
@@ -377,7 +465,11 @@ export async function undoReviewAction(token: string | undefined): Promise<numbe
       const first = changes[0];
       await tx.transaction.updateMany({
         where: { id: { in: changes.map((change) => change.id) }, businessId: business.id },
-        data: { categoryId: first.categoryId, aiConfidence: first.aiConfidence },
+        data: {
+          categoryId: first.categoryId,
+          aiConfidence: first.aiConfidence,
+          ...(first.type ? { type: first.type } : {}),
+        },
       });
     }
 

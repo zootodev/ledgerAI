@@ -93,6 +93,23 @@ describe("computeSummary (deterministic P&L aggregation)", () => {
     expect(s.profitMargin).toBeNull();
   });
 
+  it("keeps Revenue and Expenses unchanged when own-transfer rows are reclassified", () => {
+    const before = computeSummary([
+      { type: "income", amount: 1_000_000 },
+      { type: "income", amount: 250_000 },
+    ]);
+    const afterOwnTransferMarking = computeSummary([
+      { type: "transfer", amount: 1_000_000 },
+      { type: "transfer", amount: 250_000 },
+    ]);
+
+    expect(before.revenue).toBe(1_250_000);
+    expect(afterOwnTransferMarking.revenue).toBe(0);
+    expect(afterOwnTransferMarking.expenses).toBe(0);
+    expect(afterOwnTransferMarking.netProfit).toBe(0);
+    expect(afterOwnTransferMarking.transfers).toBe(1_250_000);
+  });
+
   it("treats negative inputs as absolute magnitudes (records store positives)", () => {
     const s = computeSummary([
       { type: "expense", amount: -250.5 },

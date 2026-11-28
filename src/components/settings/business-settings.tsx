@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { Alert } from "@/components/ui/alert";
 import {
   updateBusinessAction,
@@ -110,6 +111,20 @@ export function BusinessSettings({ business }: BusinessSettingsProps) {
                 </option>
               ))}
             </Select>
+          </Field>
+
+          <Field
+            label="Account holder names"
+            htmlFor="business-account-holder-names"
+            hint="Names printed on your statements, one per line or comma-separated. Used to spot transfers between your own accounts."
+          >
+            <Textarea
+              id="business-account-holder-names"
+              name="accountHolderNames"
+              rows={3}
+              defaultValue={business.accountHolderNames.join("\n")}
+              placeholder={"e.g. Joshua Olufunmilayo\nMary Jane"}
+            />
           </Field>
 
           <div className="pt-1">

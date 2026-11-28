@@ -48,16 +48,17 @@ model User {
 
 // A small business owner can (eventually) hold multiple businesses.
 model Business {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  name      String
-  type      String?
-  country   String   @default("NG")
-  currency  String   @default("NGN")
-  size      String?
-  goals     String[]
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  name               String
+  type               String?
+  country            String   @default("NG")
+  currency           String   @default("NGN")
+  size               String?
+  goals              String[]
+  accountHolderNames String[] @default([])
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   accounts     Account[]

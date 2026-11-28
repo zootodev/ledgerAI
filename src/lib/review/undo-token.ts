@@ -4,6 +4,8 @@ export interface ReviewChange {
   id: string;
   categoryId: string | null;
   aiConfidence: string | null;
+  /** Present only for the explicit "Mark as own transfer" exception. */
+  type?: "income" | "expense" | "transfer";
 }
 
 export interface ReviewUndoPayload {

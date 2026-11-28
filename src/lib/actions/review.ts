@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import {
   applyReviewAction,
   listReviewGroups,
+  markOwnTransferGroup,
   undoReviewAction,
 } from "@/lib/services/review";
 
@@ -40,6 +41,26 @@ export async function applyReviewGroupAction(
     };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Unable to review this group." };
+  }
+}
+
+/** Explicitly mark a whole own-account transfer group as a Transfer. */
+export async function markOwnTransferGroupAction(
+  formData: FormData,
+): Promise<ReviewActionState> {
+  const groupKey = String(formData.get("groupKey") ?? "");
+  try {
+    const result = await markOwnTransferGroup({ groupKey });
+    revalidateReview();
+    return {
+      ok: true,
+      affected: result.affected,
+      undoToken: result.undoToken,
+    };
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : "Unable to mark this own transfer.",
+    };
   }
 }
 

@@ -12,6 +12,7 @@ export interface BusinessServiceData {
   currency: string;
   size: string | null;
   goals: string[];
+  accountHolderNames: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -36,6 +37,7 @@ export interface UpdateBusinessInput {
   currency?: string;
   size?: string | null;
   goals?: string[];
+  accountHolderNames?: string[];
 }
 
 /**
@@ -59,6 +61,7 @@ export async function updateBusiness(input: UpdateBusinessInput): Promise<Busine
       currency: parsed.data.currency,
       size: parsed.data.size ?? null,
       goals: parsed.data.goals,
+      accountHolderNames: parsed.data.accountHolderNames,
     },
   });
 
@@ -79,6 +82,7 @@ function toDto(b: BusinessModel): BusinessServiceData {
     currency: b.currency,
     size: b.size,
     goals: b.goals,
+    accountHolderNames: b.accountHolderNames ?? [],
     createdAt: b.createdAt.toISOString(),
     updatedAt: b.updatedAt.toISOString(),
   };

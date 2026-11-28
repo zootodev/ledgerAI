@@ -36,6 +36,7 @@ import type {
 
 const userA = { id: "auth-user-a", email: "a@example.com", name: "User A" };
 const businessA = { id: "biz-a", name: "A Ltd", currency: "NGN" };
+const holderState = vi.hoisted(() => ({ names: [] as string[] }));
 
 const SYS_OTHER_INCOME = "00000000-0000-4000-8000-000000000001";
 const SYS_TRANSPORTATION = "00000000-0000-4000-8000-000000000002";
@@ -63,7 +64,11 @@ function makeCategoryRow(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 const mockPrisma = {
-  business: { findFirst: vi.fn() },
+  business: {
+    findFirst: vi.fn(),
+    findUnique: vi.fn(async () => ({ accountHolderNames: [...holderState.names] })),
+    update: vi.fn(async () => ({})),
+  },
   account: { findFirst: vi.fn() },
   transaction: {
     findMany: vi.fn(),
@@ -83,6 +88,7 @@ const mockedGetCurrentUser = vi.mocked(getCurrentUser);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  holderState.names = [];
   mockedGetPrismaClient.mockReturnValue(mockPrisma as never);
 });
 
@@ -1139,6 +1145,52 @@ describe("commitImport", () => {
     >;
     expect(importData.fileType).toBe("pdf");
     expect(importData.filename).toBe("statement.pdf");
+  });
+
+  it("defaults account holder names from the statement header", async () => {
+    vi.mocked(parsePdf).mockResolvedValue({
+      headers: ["Date", "Description", "Amount"],
+      rows: [
+        {
+          sourceRow: 4,
+          values: { Date: "2026-01-05", Description: "POS SHOP", Amount: "1,250.00" },
+        },
+      ],
+      statement: {
+        openingBalance: null,
+        closingBalance: null,
+        totalDebit: null,
+        totalCredit: null,
+        debitCount: null,
+        creditCount: null,
+        transactionCount: null,
+        periodFrom: null,
+        periodTo: null,
+        accountName: " Joshua Ifeoluwani Olufunmilayo ",
+        accountNumber: null,
+      },
+    } as never);
+    mockPrisma.transaction.findMany.mockResolvedValue([]);
+    mockPrisma.category.findMany.mockResolvedValue([
+      makeCategoryRow({ id: SYS_OTHER, name: "Other" }),
+    ]);
+    mockPrisma.transaction.createMany.mockResolvedValue({ count: 1 });
+    mockPrisma.import.create.mockResolvedValue({ id: "imp-holder" });
+
+    await commitImport(
+      new Uint8Array([37, 80, 68, 70]),
+      commitInput({
+        fileName: "account-holder.pdf",
+        fileType: "pdf",
+        mapping: { date: "Date", description: "Description", amount: "Amount" },
+        selections: [{ rowIndex: 0, include: true, categoryId: null }],
+      }),
+    );
+
+    expect(mockPrisma.business.update).toHaveBeenCalledWith({
+      where: { id: "biz-a" },
+      data: { accountHolderNames: ["Joshua Ifeoluwani Olufunmilayo"] },
+    });
   });
 
   it("honours a review override that counts an own-account transfer", async () => {

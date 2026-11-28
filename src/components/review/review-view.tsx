@@ -16,6 +16,7 @@ import {
   acceptAllRemainingAction,
   applyReviewGroupAction,
   listMoreReviewGroupsAction,
+  markOwnTransferGroupAction,
   undoReviewGroupAction,
 } from "@/lib/actions/review";
 import {
@@ -71,6 +72,8 @@ export function ReviewView({
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [acceptingAll, setAcceptingAll] = React.useState(false);
+  const [ownTransferGroup, setOwnTransferGroup] = React.useState<ReviewGroup | null>(null);
+  const [markingOwn, setMarkingOwn] = React.useState(false);
 
   const money = (value: number) => formatAmount(majorAmount(value), currency);
 
@@ -138,6 +141,45 @@ export function ReviewView({
       router.refresh();
     } finally {
       setPendingKey(null);
+    }
+  }
+
+  async function confirmOwnTransfer() {
+    const group = ownTransferGroup;
+    if (!group) return;
+    setMarkingOwn(true);
+    setPendingKey(group.key);
+    try {
+      const fd = new FormData();
+      fd.set("groupKey", group.key);
+      const result = await markOwnTransferGroupAction(fd);
+      if (!result.ok) {
+        showError({ title: "Couldn't mark this own transfer", description: result.error });
+        return;
+      }
+      setGroups((current) => current.filter((item) => item.key !== group.key));
+      setDoneCount((count) => count + 1);
+      setRemainingRows((count) => Math.max(0, count - (result.affected ?? 0)));
+      setRemainingAmount((value) => Math.max(0, value - group.totalAmount));
+      if (result.undoToken) window.sessionStorage.setItem(UNDO_TOKEN_KEY, result.undoToken);
+      success({
+        title: `${result.affected ?? 0} ${result.affected === 1 ? "row" : "rows"} marked as own transfer`,
+        description: (
+          <button
+            type="button"
+            className="font-medium text-primary underline underline-offset-2"
+            onClick={() => void handleUndo()}
+          >
+            Undo
+          </button>
+        ),
+        duration: 10_000,
+      });
+      setOwnTransferGroup(null);
+      router.refresh();
+    } finally {
+      setPendingKey(null);
+      setMarkingOwn(false);
     }
   }
 
@@ -325,6 +367,11 @@ export function ReviewView({
                   </ul>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-3">
+                  {group.ownTransfer && (
+                    <Alert tone="info" title="Looks like your own money moving between accounts">
+                      This sender matches an account holder name on your business settings.
+                    </Alert>
+                  )}
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <Button
                       variant="primary"
@@ -335,6 +382,17 @@ export function ReviewView({
                       <Check className="h-4 w-4" aria-hidden="true" />
                       Accept all {group.rowCount}
                     </Button>
+                    {group.ownTransfer && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        loading={pendingKey === group.key}
+                        data-own-transfer
+                        onClick={() => setOwnTransferGroup(group)}
+                      >
+                        Mark as own transfer
+                      </Button>
+                    )}
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       <Select
                         aria-label={`Category for ${group.label}`}
@@ -446,6 +504,25 @@ export function ReviewView({
           </Button>
         )}
       </div>
+
+      <ConfirmDialog
+        open={ownTransferGroup !== null}
+        onClose={() => setOwnTransferGroup(null)}
+        onConfirm={() => void confirmOwnTransfer()}
+        title="Mark these rows as your own transfer?"
+        description={
+          <span>
+            This changes {ownTransferGroup?.rowCount ?? 0}{" "}
+            {ownTransferGroup?.rowCount === 1 ? "row" : "rows"} totalling{" "}
+            {money(ownTransferGroup?.totalAmount ?? 0)} from Income to Transfer and clears the
+            income category. You can undo it for about 10 seconds.
+          </span>
+        }
+        notice="This is the only review action that changes a transaction type. It is for money moving between your own accounts, not customer income."
+        confirmLabel="Mark as own transfer"
+        confirmVariant="dangerOutline"
+        pending={markingOwn}
+      />
 
       <ConfirmDialog
         open={confirmOpen}

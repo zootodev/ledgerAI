@@ -44,6 +44,7 @@ beforeEach(() => {
     currency: "NGN",
     size: "1-5",
     goals: ["Grow revenue"],
+    accountHolderNames: [],
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
   });
@@ -55,6 +56,7 @@ beforeEach(() => {
     currency: "NGN",
     size: "1-5",
     goals: ["Grow revenue"],
+    accountHolderNames: [],
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
   });
@@ -72,8 +74,22 @@ describe("updateBusinessAction", () => {
       currency: "NGN",
       size: "1-5",
       goals: ["Grow revenue"],
+      accountHolderNames: [],
     });
     expect(revalidatePath).toHaveBeenCalledWith("/settings/business");
+  });
+
+  it("parses the account holder names field from Settings", async () => {
+    const fd = formData();
+    fd.set("accountHolderNames", "Joshua Olufunmilayo\nMary Jane, Joshua Olufunmilayo");
+
+    await updateBusinessAction(prev, fd);
+
+    expect(mockUpdateBusiness).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountHolderNames: ["Joshua Olufunmilayo", "Mary Jane"],
+      }),
+    );
   });
 
   it("normalizes empty optional selects to null", async () => {

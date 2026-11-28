@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FileUp, Inbox, Tag } from "lucide-react";
 import { getOverviewActionItems, LOW_CONFIDENCE_THRESHOLD } from "@/lib/services/overview";
 import { countPhrase } from "@/lib/utils/pluralise";
+import { reviewTimeEstimate } from "@/lib/utils/review-time";
 import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -55,7 +56,8 @@ export async function OverviewActionItems() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>
               {countPhrase(lowConfidenceCount, "transaction")} in{" "}
-              {countPhrase(lowConfidenceGroups, "group")} need a quick check, about 2 minutes.
+              {countPhrase(lowConfidenceGroups, "group")} need a quick check,{" "}
+              {reviewTimeEstimate(lowConfidenceGroups)}.
               Accept a suggestion or correct a whole group, and the next import learns the
               pattern. Under {reviewPercent}% goes to Review.
             </span>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_ACCOUNT_HOLDER_NAMES } from "@/lib/business/account-holders";
 
 export const COUNTRIES = [
   "NG",
@@ -55,6 +56,10 @@ export const businessUpdateSchema = z.object({
   currency: z.enum(CURRENCIES).default("NGN"),
   size: z.enum(BUSINESS_SIZES).nullable().optional(),
   goals: z.array(z.string().trim().max(200)).max(10).default([]),
+  accountHolderNames: z
+    .array(z.string().trim().min(1).max(120))
+    .max(MAX_ACCOUNT_HOLDER_NAMES)
+    .default([]),
 });
 
 export type BusinessUpdateInput = z.infer<typeof businessUpdateSchema>;
