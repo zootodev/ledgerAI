@@ -10,6 +10,9 @@ import { spawnSync } from "node:child_process";
 const ALLOWLIST = new Set([
   // picomatch ReDoS, no upstream patch as of 2026-11-18, build-time only (via @sentry/nextjs). Remove once fixed.
   "GHSA-FC5Q-39XC-VJPF",
+  // cross-spawn Windows batch-file injection (via Prisma dev tooling). Windows-only,
+  // production runs on Linux and does not pass untrusted arguments. Remove once cross-spawn >= 7.1.0.
+  "GHSA-GHV9-86VM-4V8M",
 ]);
 
 const run = spawnSync("npm", ["audit", "--omit=dev", "--json"], {
