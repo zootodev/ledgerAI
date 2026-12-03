@@ -56,7 +56,7 @@ model Business {
   currency           String   @default("NGN")
   size               String?
   goals              String[]
-  accountHolderNames String[] @default([])
+  accountHolderNames String[] @default([]) @map("account_holder_names")
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
 
