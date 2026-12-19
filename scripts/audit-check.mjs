@@ -3,7 +3,6 @@
  * Production dependency audit with a temporary allowlist.
  * Reads npm v7+ audit JSON (the "vulnerabilities" object).
  * Fails on any high/critical advisory not in ALLOWLIST.
- * Temp test: remove GHSA-FC5Q-39XC-VJPF from ALLOWLIST to verify failure.
  */
 import { spawnSync } from "node:child_process";
 
