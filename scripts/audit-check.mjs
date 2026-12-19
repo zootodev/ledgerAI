@@ -8,11 +8,18 @@
 import { spawnSync } from "node:child_process";
 
 const ALLOWLIST = new Set([
-  // picomatch ReDoS, no upstream patch as of 2026-11-18, build-time only (via @sentry/nextjs). Remove once fixed.
-  "GHSA-FC5Q-39XC-VJPF",
-  // cross-spawn Windows batch-file injection (via Prisma dev tooling). Windows-only,
-  // production runs on Linux and does not pass untrusted arguments. Remove once cross-spawn >= 7.1.0.
+  // Windows batch-file command injection; only reached through dev tooling and absent from Next production traces.
+  // Remove once cross-spawn >= 7.1.0 and this advisory no longer appears in npm audit.
   "GHSA-GHV9-86VM-4V8M",
+  // Windows argument injection; only reached through dev tooling and absent from Next production traces.
+  // Remove once cross-spawn >= 7.1.0 and this advisory no longer appears in npm audit.
+  "GHSA-M6QR-M48X-3XHH",
+  // Windows command injection; only reached through dev tooling and absent from Next production traces.
+  // Remove once cross-spawn >= 7.1.1 and this advisory no longer appears in npm audit.
+  "GHSA-W3GC-668G-RF8F",
+  // Vite dev-server RCE; the package is not present in the Next production server traces.
+  // Remove once Vite >= 8.3.7 and this advisory no longer appears in npm audit.
+  "GHSA-P4F5-76Q4-FFQ7",
 ]);
 
 const run = spawnSync("npm", ["audit", "--omit=dev", "--json"], {
