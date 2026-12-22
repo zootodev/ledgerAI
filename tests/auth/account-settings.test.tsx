@@ -27,6 +27,17 @@ describe("AccountSettings", () => {
     expect(markup).toContain("download");
   });
 
+  it("renders non-clickable export controls in the read-only demo", () => {
+    const demoMarkup = html(
+      <AccountSettings email="demo@zooto.local" demo />,
+    );
+
+    expect(demoMarkup).not.toContain('href="/account/export?format=json"');
+    expect(demoMarkup).not.toContain('href="/account/export?format=csv"');
+    expect(demoMarkup).toMatch(/<button[^>]*disabled[^>]*>[\s\S]*?Download JSON/);
+    expect(demoMarkup).toMatch(/<button[^>]*disabled[^>]*>[\s\S]*?Download CSV/);
+  });
+
   it("requires a typed confirmation and shows which account is deleted", () => {
     expect(visible(markup)).toContain("owner@example.com");
     expect(visible(markup)).toContain("Type &quot;DELETE&quot; to confirm");

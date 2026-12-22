@@ -31,6 +31,7 @@ const exportLinkClasses =
 
 export interface AccountSettingsProps {
   email: string;
+  demo?: boolean;
 }
 
 /**
@@ -39,7 +40,7 @@ export interface AccountSettingsProps {
  * DELETE exactly; the server re-checks this and deletes only the caller's own
  * data plus their auth user.
  */
-export function AccountSettings({ email }: AccountSettingsProps) {
+export function AccountSettings({ email, demo = false }: AccountSettingsProps) {
   const [state, formAction, pending] = useActionState(
     deleteAccountAction,
     initialState,
@@ -62,14 +63,29 @@ export function AccountSettings({ email }: AccountSettingsProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <a href="/account/export?format=json" download className={exportLinkClasses}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Download JSON
-          </a>
-          <a href="/account/export?format=csv" download className={exportLinkClasses}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Download CSV
-          </a>
+          {demo ? (
+            <>
+              <Button type="button" variant="outline" disabled>
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Download JSON
+              </Button>
+              <Button type="button" variant="outline" disabled>
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Download CSV
+              </Button>
+            </>
+          ) : (
+            <>
+              <a href="/account/export?format=json" download className={exportLinkClasses}>
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Download JSON
+              </a>
+              <a href="/account/export?format=csv" download className={exportLinkClasses}>
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Download CSV
+              </a>
+            </>
+          )}
         </CardContent>
       </Card>
 

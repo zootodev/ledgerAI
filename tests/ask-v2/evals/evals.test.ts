@@ -1,10 +1,10 @@
 // ============================================================
 // LedgerAI — Ask v2 Phase 6 evaluation suite
 // ------------------------------------------------------------
-// Scenarios A–G, DB-gated (skipped when DATABASE_URL or the
-// seeded demo tenant is unavailable so `npm test` stays green
-// in DB-less CI). Uses production pipeline functions through a
-// scripted fake provider; no production /ask-v2 changes.
+// DB-backed scenarios run only against a local PostgreSQL database and a
+// seeded demo tenant. Remote or unavailable databases are skipped so
+// `npm test` cannot write to production. Uses production pipeline functions
+// through a scripted fake provider; no production /ask-v2 changes.
 //
 // Output safety: assertions use real values, report logs are
 // masked (amounts/ids). No API keys, DB credentials, or tenant
@@ -17,6 +17,7 @@ import { getPrismaClient } from "@/lib/db/client";
 import { transactionFingerprint } from "@/lib/finance/engine";
 import { askV2ProposalSchema } from "@/lib/ask-v2/contracts";
 import { askV2PolicyDecision } from "@/lib/ask-v2/policy";
+import { databaseUrlIsLocal } from "../../db/database-mutation-guard";
 import {
   createScriptedRuntime,
   runTurn,
@@ -40,7 +41,8 @@ import {
   scenarioK,
 } from "./fixtures";
 
-const prisma = getPrismaClient();
+const localDatabaseAllowed = databaseUrlIsLocal(process.env.DATABASE_URL);
+const prisma = localDatabaseAllowed ? getPrismaClient() : null;
 
 vi.setConfig({ testTimeout: 120000 });
 
@@ -67,8 +69,9 @@ async function resolveDemoTenant(): Promise<DemoTenant | null> {
 
 // A configured but unreachable database is equivalent to DB-less CI for this
 // suite: skip the DB-backed scenarios instead of failing on a transport error.
-const tenantPromise = resolveDemoTenant().catch(() => null);
-const tenant = await tenantPromise;
+const tenant = localDatabaseAllowed
+  ? await resolveDemoTenant().catch(() => null)
+  : null;
 const dbReady = Boolean(prisma && tenant);
 
 const createdConversations = new Set<string>();
@@ -845,8 +848,12 @@ describe.skipIf(!dbReady)("ask-v2 Phase 6 evaluation (DB-backed)", () => {
 // directly with the DB available.
 if (dbReady) {
   console.log("ask-v2 Phase 6 evaluation: DB-backed suite enabled.");
+} else if (!localDatabaseAllowed) {
+  console.log(
+    "ask-v2 Phase 6 evaluation: skipped (DATABASE_URL must use localhost or 127.0.0.1).",
+  );
 } else {
   console.log(
-    "ask-v2 Phase 6 evaluation: skipped (DATABASE_URL or demo tenant unavailable).",
+    "ask-v2 Phase 6 evaluation: skipped (local database or demo tenant unavailable).",
   );
 }

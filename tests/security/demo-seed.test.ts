@@ -9,7 +9,11 @@ import {
   demoPasswordFromEnv,
   demoSeedAllowed,
 } from "@/lib/security/demo-seed";
-import { expandDemoTransactions } from "@/lib/security/demo-transactions";
+import {
+  DEMO_TRANSACTIONS,
+  expandDemoTransactions,
+} from "@/lib/security/demo-transactions";
+import { computeSummary } from "@/lib/finance/engine";
 
 describe("demoSeedAllowed (SG1-01 gate)", () => {
   it("requires the production-specific opt-in under NODE_ENV=production", () => {
@@ -102,6 +106,15 @@ describe("prisma/seed.ts guard", () => {
   it("targets the configured demo tenant identifier", () => {
     expect(seedSource).toContain("demoEmailFromEnv(process.env)");
   });
+
+  it("uses Prisma's seed-argument separator in the reset instructions", () => {
+    const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
+
+    expect(seedSource).toContain("npm run db:seed -- -- --reset");
+    expect(readme).toContain("npm run db:seed -- -- --reset");
+    expect(seedSource).not.toContain("npm run db:seed -- --reset");
+    expect(readme).not.toContain("npm run db:seed -- --reset");
+  });
 });
 
 describe("expandDemoTransactions", () => {
@@ -156,5 +169,58 @@ describe("expandDemoTransactions", () => {
           transaction.description === "MONTH END POS" && transaction.date === "2027-02-28",
       ),
     ).toBe(true);
+  });
+
+  it("seeds a profitable, varied rolling demo while retaining review examples", () => {
+    const now = new Date("2026-12-22T12:00:00Z");
+    const expanded = expandDemoTransactions(DEMO_TRANSACTIONS, now);
+    const summarize = (rows: typeof expanded) =>
+      computeSummary(
+        rows.map((row) => ({
+          type: row.type,
+          amount: Number(row.amount),
+        })),
+      );
+    const byMonth = new Map<string, typeof expanded>();
+    for (const transaction of expanded) {
+      const month = transaction.date.slice(0, 7);
+      const rows = byMonth.get(month) ?? [];
+      rows.push(transaction);
+      byMonth.set(month, rows);
+    }
+
+    const monthlySummaries = [...byMonth.values()].map(summarize);
+    const last90Start = new Date(now);
+    last90Start.setUTCDate(last90Start.getUTCDate() - 89);
+    const previous90End = new Date(last90Start);
+    previous90End.setUTCDate(previous90End.getUTCDate() - 1);
+    const previous90Start = new Date(previous90End);
+    previous90Start.setUTCDate(previous90Start.getUTCDate() - 89);
+    const dateKey = (date: Date) => date.toISOString().slice(0, 10);
+    const last90 = expanded.filter(
+      (row) => row.date >= dateKey(last90Start) && row.date <= dateKey(now),
+    );
+    const previous90 = expanded.filter(
+      (row) => row.date >= dateKey(previous90Start) && row.date <= dateKey(previous90End),
+    );
+
+    expect(
+      monthlySummaries.filter((summary) => summary.netProfit > 0).length,
+    ).toBeGreaterThanOrEqual(5);
+    expect(summarize(expanded).netProfit).toBeGreaterThan(0);
+    expect(summarize(last90).netProfit).toBeGreaterThan(0);
+    expect(summarize(last90).expenses).not.toBe(summarize(previous90).expenses);
+    expect(new Set(monthlySummaries.map((summary) => summary.revenue)).size).toBeGreaterThan(1);
+    expect(new Set(monthlySummaries.map((summary) => summary.expenses)).size).toBeGreaterThan(1);
+    expect(
+      expanded.filter((row) => Number(row.aiConfidence) < 0.6).length,
+    ).toBeGreaterThanOrEqual(3);
+
+    const duplicateDay = expanded.filter(
+      (row) =>
+        row.date === "2026-06-03" &&
+        row.description.startsWith("CUSTOMER PAYMENT - DRESS"),
+    );
+    expect(duplicateDay).toHaveLength(2);
   });
 });

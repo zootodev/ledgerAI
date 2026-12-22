@@ -68,7 +68,7 @@ describe("demo entry route", () => {
     const redirect = response.headers.get("location");
 
     expect(response.status).toBe(303);
-    expect(redirect).toContain("/overview");
+    expect(redirect).toBe("https://ledger.test/overview");
     expect(mocks.signInWithPassword).toHaveBeenCalledWith({
       email: "demo@zooto.local",
       password: "test-demo-password",

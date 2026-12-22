@@ -6,7 +6,7 @@
  * to render. Runs via the Prisma seed hook:
  *
  *     npm run db:seed            -> seed (create/refresh demo data)
- *     npm run db:seed -- --reset -> delete demo business data first
+ *     npm run db:seed -- -- --reset -> delete demo business data first
  *
  * SAFETY
  * ------
@@ -37,7 +37,10 @@ import {
   demoPasswordFromEnv,
   demoSeedAllowed,
 } from "../src/lib/security/demo-seed";
-import { expandDemoTransactions } from "../src/lib/security/demo-transactions";
+import {
+  DEMO_TRANSACTIONS,
+  expandDemoTransactions,
+} from "../src/lib/security/demo-transactions";
 
 const DEMO_NAME = "Zooto Fashion Store";
 const DEMO_BUSINESS_NAME = "Zooto Fashion Store";
@@ -52,75 +55,6 @@ const DEMO_ACCOUNTS: { name: string; institution: string }[] = [
   { name: "GTBank Current", institution: "GTBank" },
   { name: "Moniepoint Business", institution: "Moniepoint" },
   { name: "Opay Wallet", institution: "Opay" },
-];
-
-/* ------------------------------------------------------------
- * Demo transaction templates (three months, repeated over a rolling
- * six-month history plus the current month-to-date). Amount is in
- * major units (naira). type is income | expense | transfer.
- * ------------------------------------------------------------ */
-interface SeedTransaction {
-  date: string; // YYYY-MM-DD
-  description: string;
-  amount: string;
-  type: "income" | "expense" | "transfer";
-  category?: string;
-  reference?: string;
-  account?: string;
-  source?: string;
-  aiConfidence?: string;
-}
-
-const DEMO_TRANSACTIONS: SeedTransaction[] = [
-  // ------- Revenue (Sales / Services) -------
-  { date: "2026-06-03", description: "CUSTOMER PAYMENT - DRESS", amount: "45000.00", type: "income", category: "Sales", account: "Moniepoint Business" },
-  { date: "2026-06-03", description: "CUSTOMER PAYMENT - DRESS ORDER", amount: "45000.00", type: "income", category: "Sales", account: "Moniepoint Business" },
-  { date: "2026-06-10", description: "INSTAGRAM SALES - WEEK 23", amount: "78000.00", type: "income", category: "Sales", account: "Opay Wallet" },
-  { date: "2026-06-17", description: "WHATSAPP ORDER PAYMENT", amount: "32000.00", type: "income", category: "Sales", account: "Moniepoint Business" },
-  { date: "2026-06-24", description: "CUSTOMER PAYMENT - ANKARA", amount: "56000.00", type: "income", category: "Sales", account: "GTBank Current" },
-  { date: "2026-07-02", description: "CUSTOMER PAYMENT - STYLE", amount: "41000.00", type: "income", category: "Sales", account: "Moniepoint Business" },
-  { date: "2026-07-08", description: "INSTAGRAM SALES - WEEK 27", amount: "92000.00", type: "income", category: "Sales", account: "Opay Wallet" },
-  { date: "2026-07-15", description: "WHOLESALE ORDER - RETAIL", amount: "120000.00", type: "income", category: "Sales", account: "GTBank Current" },
-  { date: "2026-07-22", description: "CUSTOMER PAYMENT - JUMPSUIT", amount: "24500.00", type: "income", category: "Sales", account: "Moniepoint Business" },
-  { date: "2026-07-29", description: "CUSTOMER PAYMENT - KAFTAN", amount: "38000.00", type: "income", category: "Sales", account: "Moniepoint Business" },
-  { date: "2026-08-05", description: "INSTAGRAM SALES - WEEK 31", amount: "103000.00", type: "income", category: "Sales", account: "Opay Wallet" },
-  { date: "2026-08-12", description: "CUSTOMER PAYMENT - GOWN", amount: "67000.00", type: "income", category: "Sales", account: "GTBank Current" },
-  { date: "2026-08-19", description: "WHATSAPP ORDER PAYMENT", amount: "29000.00", type: "income", category: "Sales", account: "Moniepoint Business" },
-  { date: "2026-08-26", description: "CUSTOMER PAYMENT - SUIT", amount: "54000.00", type: "income", category: "Sales", account: "Moniepoint Business" },
-  { date: "2026-08-28", description: "TAILORING SERVICE - ALTER", amount: "18500.00", type: "income", category: "Services", account: "Opay Wallet" },
-  { date: "2026-06-18", description: "DELIVERY PARTNER - LOGISTIC", amount: "12000.00", type: "expense", category: "Transportation", account: "Opay Wallet" },
-  { date: "2026-07-16", description: "FULFILMENT - TRIP", amount: "15000.00", type: "expense", category: "Transportation", account: "Opay Wallet" },
-  { date: "2026-07-21", description: "DELIVERY UBER", amount: "9000.00", type: "expense", category: "Transportation", account: "Opay Wallet" },
-  { date: "2026-08-06", description: "RIDE BY BOLT", amount: "8000.00", type: "expense", category: "Transportation", account: "Opay Wallet" },
-  { date: "2026-06-09", description: "MTN DATA", amount: "5000.00", type: "expense", category: "Utilities", account: "Opay Wallet" },
-  { date: "2026-07-11", description: "MTN DATA", amount: "5500.00", type: "expense", category: "Utilities", account: "Opay Wallet" },
-  { date: "2026-08-10", description: "MTN DATA", amount: "5200.00", type: "expense", category: "Utilities", account: "Opay Wallet" },
-  { date: "2026-06-12", description: "FB AD SPEND", amount: "18000.00", type: "expense", category: "Marketing", account: "GTBank Current" },
-  { date: "2026-07-14", description: "META ADS", amount: "24000.00", type: "expense", category: "Marketing", account: "GTBank Current" },
-  { date: "2026-08-13", description: "INSTAGRAM BOOST", amount: "14500.00", type: "expense", category: "Marketing", account: "GTBank Current" },
-  { date: "2026-06-15", description: "FABRIC SUPPLIER - ANKARA", amount: "95000.00", type: "expense", category: "Inventory", account: "GTBank Current" },
-  { date: "2026-06-20", description: "FABRIC SUPPLIER - LACE", amount: "110000.00", type: "expense", category: "Inventory", account: "GTBank Current" },
-  { date: "2026-07-18", description: "FABRIC SUPPLIER - MATERIAL", amount: "87000.00", type: "expense", category: "Inventory", account: "GTBank Current" },
-  { date: "2026-08-14", description: "FABRIC SUPPLIER - MATERIAL", amount: "124000.00", type: "expense", category: "Inventory", account: "GTBank Current" },
-  { date: "2026-06-01", description: "SHOP RENT", amount: "120000.00", type: "expense", category: "Rent", account: "GTBank Current" },
-  { date: "2026-07-01", description: "SHOP RENT", amount: "120000.00", type: "expense", category: "Rent", account: "GTBank Current" },
-  { date: "2026-08-01", description: "SHOP RENT", amount: "120000.00", type: "expense", category: "Rent", account: "GTBank Current" },
-  { date: "2026-06-28", description: "STAFF SALARY", amount: "60000.00", type: "expense", category: "Salaries", account: "GTBank Current" },
-  { date: "2026-07-30", description: "STAFF SALARY", amount: "65000.00", type: "expense", category: "Salaries", account: "GTBank Current" },
-  { date: "2026-08-29", description: "STAFF SALARY", amount: "65000.00", type: "expense", category: "Salaries", account: "GTBank Current" },
-  { date: "2026-06-22", description: "SOFTWARE SUBSCRIPTION", amount: "12000.00", type: "expense", category: "Software", account: "GTBank Current" },
-  { date: "2026-07-23", description: "SOFTWARE SUBSCRIPTION", amount: "12000.00", type: "expense", category: "Software", account: "GTBank Current" },
-  { date: "2026-08-22", description: "SOFTWARE SUBSCRIPTION", amount: "13500.00", type: "expense", category: "Software", account: "GTBank Current" },
-  { date: "2026-06-05", description: "BANK CHARGES", amount: "750.00", type: "expense", category: "Banking", account: "GTBank Current" },
-  { date: "2026-07-05", description: "BANK CHARGES", amount: "800.00", type: "expense", category: "Banking", account: "GTBank Current" },
-  { date: "2026-08-05", description: "BANK CHARGES", amount: "850.00", type: "expense", category: "Banking", account: "GTBank Current" },
-  { date: "2026-06-08", description: "STORE SNACKS - STAFF", amount: "4500.00", type: "expense", category: "Food", account: "Opay Wallet", aiConfidence: "0.3200" },
-  { date: "2026-07-25", description: "EQUIPMENT - SEWING MACHINE", amount: "75000.00", type: "expense", category: "Equipment", account: "GTBank Current" },
-  { date: "2026-08-03", description: "TAILORING SHOP - SUPPLIES", amount: "28000.00", type: "expense", category: "Other", account: "Opay Wallet" },
-  // ------- Transfers (owner drawings / inter-account) -------
-  { date: "2026-06-30", description: "TRANSFER TO SAVINGS", amount: "50000.00", type: "transfer", account: "GTBank Current" },
-  { date: "2026-07-31", description: "TRANSFER TO SAVINGS", amount: "55000.00", type: "transfer", account: "GTBank Current" },
-  { date: "2026-08-31", description: "TRANSFER TO SAVINGS", amount: "60000.00", type: "transfer", account: "GTBank Current" },
 ];
 
 /* ------------------------------------------------------------
@@ -327,7 +261,7 @@ async function main() {
     `Sign-in pass   : set via ${DEMO_PASSWORD_ENV} (supplied at runtime; never printed)`,
   );
   console.log(`Transactions   : ${txCount} (${txCount === 0 ? "none" : "present"})`);
-  console.log(`Reset          : run "npm run db:seed -- --reset" to refresh`);
+  console.log(`Reset          : run "npm run db:seed -- -- --reset" to refresh`);
   console.log("--------------------------------------------------");
 }
 

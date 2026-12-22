@@ -26,7 +26,7 @@ export default async function SettingsAccountPage() {
 
       onSignOut={signOutAction}
     >
-      <AccountSettings email={ctx.user.email} />
+      <AccountSettings email={ctx.user.email} demo={ctx.isDemo} />
     </SettingsShell>
   );
 }

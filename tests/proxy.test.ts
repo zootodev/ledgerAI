@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type { CookieOptions } from "@supabase/ssr";
+import { LAST_SEEN_COOKIE } from "@/lib/auth/session-limits";
 
 const mocks = vi.hoisted(() => ({
   next: vi.fn(),
@@ -296,6 +297,27 @@ describe("proxy() route gating", () => {
 
     expect(mocks.redirect).not.toHaveBeenCalled();
     expect(mocks.next).toHaveBeenCalled();
+  });
+
+  it("accepts a fresh session without a last-seen cookie and initializes it", async () => {
+    process.env.SESSION_COOKIE_SECRET = "test-session-cookie-secret";
+    mocks.getUser.mockResolvedValue({
+      data: { user: { id: "demo-user", email: "demo@zooto.local" } },
+    });
+    mocks.getClaims.mockResolvedValue({
+      data: { claims: { amr: [{ timestamp: Math.floor(Date.now() / 1000) }] } },
+      error: null,
+    });
+
+    await proxy(requestFor("/overview"));
+
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(mocks.next).toHaveBeenCalled();
+    expect(lastResponse?.cookies.set).toHaveBeenCalledWith(
+      LAST_SEEN_COOKIE,
+      expect.any(String),
+      expect.objectContaining({ maxAge: expect.any(Number) }),
+    );
   });
 });
 

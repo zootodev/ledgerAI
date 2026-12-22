@@ -137,7 +137,7 @@ $env:SUPABASE_SERVICE_ROLE_KEY = "<production service-role key>"
 $env:SEED_ALLOW = "production"
 $env:SEED_DEMO_PASSWORD = "<new strong demo password>"
 $env:DEMO_ACCOUNT_EMAIL = "demo@zooto.local" # optional; this is the default
-npm run db:seed -- --reset
+npm run db:seed -- -- --reset
 ```
 
 Use the matching Supabase project and database. `--reset` replaces only the demo
