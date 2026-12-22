@@ -42,6 +42,7 @@ beforeEach(() => {
     user: userA,
     business: businessA,
     prisma: mockPrisma as never,
+    isDemo: false,
   });
 });
 
@@ -98,6 +99,7 @@ describe("getInsights (aggregation -> engine -> narration pipeline)", () => {
       user: userA,
       business: { ...businessA, currency: "GBP" },
       prisma: mockPrisma as never,
+      isDemo: false,
     });
 
     const insights = await getInsights({ dateFrom: "2026-06-01", dateTo: "2026-06-30" });

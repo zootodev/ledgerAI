@@ -1,5 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
+const authContextMocks = vi.hoisted(() => ({
+  requireWritableAuthContext: vi.fn(async () => ({ isDemo: false })),
+}));
+vi.mock("@/lib/services/auth-context", () => authContextMocks);
+
 vi.mock("@/lib/services/business", () => ({ updateBusiness: vi.fn() }));
 
 const redirectMock = vi.hoisted(() => vi.fn());
@@ -25,6 +30,7 @@ const VALID = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  authContextMocks.requireWritableAuthContext.mockResolvedValue({ isDemo: false });
   vi.mocked(updateBusiness).mockResolvedValue({} as never);
 });
 

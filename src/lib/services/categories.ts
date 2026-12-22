@@ -77,8 +77,9 @@ export async function ensureSystemCategories(prisma: PrismaClient): Promise<void
  * categories are read-only for owners; custom ones are fully user-owned.
  */
 export async function listCategories(): Promise<CategoryServiceData[]> {
-  const { prisma, business } = await requireAuthContext();
-  await ensureSystemCategories(prisma);
+  const { prisma, business, isDemo } = await requireAuthContext();
+  // System categories are pre-seeded for the demo; never write on demo reads.
+  if (!isDemo) await ensureSystemCategories(prisma);
   const categories = await prisma.category.findMany({
     where: {
       OR: [{ businessId: null }, { businessId: business.id }],

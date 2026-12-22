@@ -16,9 +16,11 @@ import { getCurrentUser } from "@/lib/auth/server";
 import { getPrismaClient } from "@/lib/db/client";
 import {
   requireAuthContext,
+  requireWritableAuthContext,
   getAuthContext,
   AuthorizationError,
 } from "@/lib/services/auth-context";
+import { DemoModeError } from "@/lib/auth/demo";
 import {
   listTransactions,
   getTransaction,
@@ -157,6 +159,26 @@ describe("requireAuthContext (session -> tenant resolution)", () => {
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, currency: true, type: true },
     });
+  });
+
+  it("resolves the demo business from the verified demo identity and denies writes", async () => {
+    const demoUser = { id: "demo-user", email: "demo@zooto.local" };
+    mockedGetCurrentUser.mockResolvedValue(demoUser);
+    mockPrisma.business.findFirst.mockResolvedValue({
+      id: "demo-business",
+      name: "Zooto Fashion Store",
+      currency: "NGN",
+      type: "retail",
+    });
+
+    const context = await requireAuthContext();
+
+    expect(context.isDemo).toBe(true);
+    expect(context.business.id).toBe("demo-business");
+    expect(mockPrisma.business.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: demoUser.id } }),
+    );
+    await expect(requireWritableAuthContext()).rejects.toBeInstanceOf(DemoModeError);
   });
 
   it("throws AuthorizationError when the user has no business yet", async () => {

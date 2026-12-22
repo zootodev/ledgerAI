@@ -63,6 +63,7 @@ beforeEach(() => {
     user: { id: "auth-user-a", email: "a@example.com" },
     business: { id: "biz-a", name: "A Ltd", currency: "NGN" },
     prisma: {} as never,
+    isDemo: false,
   });
   vi.mocked(parsePdf).mockResolvedValue({
     headers: [...PDF_IMPORT_HEADERS],

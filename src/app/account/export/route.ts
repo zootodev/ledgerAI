@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/server";
+import { isDemoUser } from "@/lib/auth/demo";
 import {
   consumeConfiguredLimit,
   getRequestClientIp,
@@ -19,6 +20,9 @@ export async function GET(request: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.redirect(new URL("/login", request.url));
+  }
+  if (isDemoUser(user)) {
+    return new NextResponse("Account export is unavailable in the demo.", { status: 403 });
   }
 
   const url = new URL(request.url);

@@ -20,6 +20,10 @@ import {
   consumeConfiguredLimit,
   RATE_LIMIT_EXCEEDED_MESSAGE,
 } from "@/lib/security/rate-limit";
+import {
+  isDemoSession,
+  DEMO_UNAVAILABLE_MESSAGE,
+} from "@/lib/auth/demo";
 import { requireAuthContext } from "@/lib/services/auth-context";
 
 export interface ImportActionState {
@@ -47,6 +51,7 @@ const IMPORT_PATHS = ["/transactions", "/income", "/expenses", "/overview", "/im
  * round-trip per row.
  */
 export async function getImportFingerprintsAction(): Promise<string[]> {
+  if (await isDemoSession()) return [];
   try {
     const ctx = await requireAuthContext();
     const decision = await consumeConfiguredLimit("import:preview", ctx.business.id);
@@ -66,6 +71,7 @@ export async function getImportFingerprintsAction(): Promise<string[]> {
 export async function getExistingDateRangeAction(
   accountId: string | null,
 ): Promise<ExistingDateRange> {
+  if (await isDemoSession()) return { from: null, to: null };
   try {
     const ctx = await requireAuthContext();
     const decision = await consumeConfiguredLimit("import:preview", ctx.business.id);
@@ -112,6 +118,7 @@ function parseJsonObject(raw: string | null): Record<string, unknown> | null {
 export async function parsePdfImportAction(
   formData: FormData,
 ): Promise<PdfParseActionState> {
+  if (await isDemoSession()) return { error: DEMO_UNAVAILABLE_MESSAGE };
   try {
     const rawFile = formData.get("file");
     if (!(rawFile instanceof File)) {
@@ -157,6 +164,7 @@ export async function commitImportAction(
   _prev: ImportActionState,
   formData: FormData,
 ): Promise<ImportActionState> {
+  if (await isDemoSession()) return { error: DEMO_UNAVAILABLE_MESSAGE };
   try {
     const rawFile = formData.get("file");
     if (!(rawFile instanceof File)) {

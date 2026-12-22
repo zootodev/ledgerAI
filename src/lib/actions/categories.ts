@@ -1,5 +1,7 @@
 "use server";
 
+import { requireWritableAuthContext } from "@/lib/services/auth-context";
+
 import { revalidatePath } from "next/cache";
 import {
   createCategory,
@@ -24,6 +26,7 @@ export async function createCategoryAction(
   _prev: CategoryActionState,
   formData: FormData,
 ): Promise<CategoryActionState> {
+  await requireWritableAuthContext();
   try {
     await createCategory(readInput(formData));
     revalidatePath("/transactions");
@@ -38,6 +41,7 @@ export async function updateCategoryAction(
   _prev: CategoryActionState,
   formData: FormData,
 ): Promise<CategoryActionState> {
+  await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   try {
     await updateCategory(id, readInput(formData));
@@ -50,6 +54,7 @@ export async function updateCategoryAction(
 }
 
 export async function deleteCategoryAction(formData: FormData): Promise<void> {
+  await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   await deleteCategory(id);
   revalidatePath("/transactions");

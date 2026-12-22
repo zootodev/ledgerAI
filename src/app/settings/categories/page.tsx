@@ -25,6 +25,8 @@ export default async function SettingsCategoriesPage() {
       userName={ctx.user.name ?? undefined}
       userEmail={ctx.user.email}
       businessName={ctx.business.name}
+      demo={ctx.isDemo}
+
       onSignOut={signOutAction}
     >
       <CategoriesManager categories={categories} />

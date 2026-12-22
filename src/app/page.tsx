@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/server";
+import { isDemoModeEnabled } from "@/lib/auth/demo";
 import { DATA_CONTROLLER, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/constants";
 import { Wordmark } from "@/components/brand/wordmark";
 
@@ -21,8 +22,24 @@ const section = "mx-auto w-full max-w-6xl px-5 sm:px-6";
 const heading =
   "text-2xl font-semibold leading-tight tracking-[-0.03em] text-foreground sm:text-[32px]";
 
-export default async function HomePage() {
-  const user = await getCurrentUser().catch(() => null);
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+} = {}) {
+  const searchParamsPromise: Promise<Record<string, string | string[] | undefined>> =
+    searchParams ?? Promise.resolve({});
+  const [user, params] = await Promise.all([
+    getCurrentUser().catch(() => null),
+    searchParamsPromise,
+  ]);
+  const showDemo = !user && isDemoModeEnabled();
+  const demoNotice =
+    params.demo === "rate_limited"
+      ? "The demo is busy right now. Please try again shortly."
+      : params.demo === "unavailable"
+        ? "The demo is currently unavailable. Please try again later."
+        : null;
 
   return (
     <div className="theme-ledgerai min-h-screen bg-background">
@@ -86,7 +103,19 @@ export default async function HomePage() {
                 <Link href="/login" className={`${secondaryCta} ${user ? "hidden" : ""}`}>
                   I already have an account
                 </Link>
+                {showDemo && (
+                  <form action="/auth/demo" method="post">
+                    <button type="submit" className={secondaryCta}>
+                      Try the demo
+                    </button>
+                  </form>
+                )}
               </div>
+              {demoNotice && (
+                <p className="mt-3 text-sm text-muted" role="status">
+                  {demoNotice}
+                </p>
+              )}
               <p className="mt-4 text-xs leading-5 text-muted">
                 CSV, Excel and PDF. Naira first. No bank connection needed.
               </p>

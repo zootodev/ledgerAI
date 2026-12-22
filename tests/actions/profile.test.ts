@@ -4,6 +4,11 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
+const authContextMocks = vi.hoisted(() => ({
+  requireWritableAuthContext: vi.fn(async () => ({ isDemo: false })),
+}));
+vi.mock("@/lib/services/auth-context", () => authContextMocks);
+
 vi.mock("@/lib/services/auth", () => ({
   updateOwnProfile: vi.fn(),
 }));
@@ -27,6 +32,7 @@ function formData(name: string | undefined) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  authContextMocks.requireWritableAuthContext.mockResolvedValue({ isDemo: false });
 });
 
 describe("updateProfileAction", () => {

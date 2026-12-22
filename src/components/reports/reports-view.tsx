@@ -22,6 +22,8 @@ export interface ReportsViewProps {
   /** Extra header actions (e.g. the print button). */
   actions?: React.ReactNode;
   onSignOut?: () => void;
+  /** Show the read-only demo banner. */
+  demo?: boolean;
 }
 
 /**
@@ -41,10 +43,12 @@ export function ReportsView({
   sections,
   actions,
   onSignOut,
+  demo = false,
 }: ReportsViewProps) {
   return (
     <AppShell
       onSignOut={onSignOut}
+      demo={demo}
       header={{
         title: "Reports",
         user: userName ? { name: userName, email: userEmail } : null,

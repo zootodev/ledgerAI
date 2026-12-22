@@ -321,6 +321,26 @@ describe("route handlers ignore client-supplied tenant ids", () => {
     );
   });
 
+  it("allows demo report CSV export without writing persistent rate-limit state", async () => {
+    const demoUser = { id: "demo-user", email: "demo@zooto.local" };
+    vi.mocked(getCurrentUser).mockResolvedValue(demoUser);
+    mockPrisma.business.findFirst.mockResolvedValue({
+      id: "demo-business",
+      name: "Zooto Fashion Store",
+      currency: "NGN",
+      type: "retail",
+    });
+    vi.mocked(getReportData).mockResolvedValue(reportData as never);
+
+    const response = await exportReport(
+      new Request("http://localhost:3000/reports/export?type=summary"),
+    );
+
+    expect(response.status).toBe(200);
+    expect(rateLimitMocks.consumeConfiguredLimit).not.toHaveBeenCalled();
+    expect(vi.mocked(getReportData)).toHaveBeenCalled();
+  });
+
   it("rejects an accountId that belongs to another tenant", async () => {
     vi.mocked(getCurrentUser).mockResolvedValue(userA);
     mockPrisma.account.findFirst.mockResolvedValue(null); // scoped to A → not found

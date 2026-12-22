@@ -22,6 +22,8 @@ export interface InsightsShellProps {
   /** True when a bounded date range is active (drives the empty state copy). */
   hasRange?: boolean;
   onSignOut?: () => void;
+  /** Show the read-only demo banner. */
+  demo?: boolean;
   /** Client date-range control shown above the insights list. */
   rangeControl?: React.ReactNode;
   /** Optional override for the body area (e.g. a Suspense skeleton). */
@@ -38,12 +40,14 @@ export function InsightsShell({
   error,
   hasRange = false,
   onSignOut,
+  demo = false,
   rangeControl,
   children,
 }: InsightsShellProps) {
   return (
     <AppShell
       onSignOut={onSignOut}
+      demo={demo}
       header={{
         title: "Insights",
         user: userName ? { name: userName, email: userEmail } : null,

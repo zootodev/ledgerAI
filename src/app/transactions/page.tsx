@@ -99,6 +99,8 @@ export default async function TransactionsPage({
       userName={ctx.user.name ?? undefined}
       userEmail={ctx.user.email}
       businessName={ctx.business.name}
+      demo={ctx.isDemo}
+
       onSignOut={signOutAction}
     />
   );

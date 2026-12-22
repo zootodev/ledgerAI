@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
+const demoModeMocks = vi.hoisted(() => ({
+  isDemoModeEnabled: vi.fn(() => false),
+}));
+
 // The landing page is session-aware: it reads the current user to decide
 // between the auth CTAs and a shortcut into the books.
 vi.mock("@/lib/auth/server", () => ({
   getCurrentUser: vi.fn(),
+}));
+vi.mock("@/lib/auth/demo", () => ({
+  isDemoModeEnabled: demoModeMocks.isDemoModeEnabled,
 }));
 
 import { getCurrentUser } from "@/lib/auth/server";
@@ -39,6 +46,7 @@ let html = "";
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  demoModeMocks.isDemoModeEnabled.mockReturnValue(false);
   html = await renderSignedOut();
 });
 
@@ -101,6 +109,24 @@ describe("landing page", () => {
     expect(header).toContain('href="/signup"');
     expect(header).toContain("Start with a statement");
     expect(header).not.toContain("Open your books");
+    expect(html).not.toContain("Try the demo");
+  });
+
+  it("shows the demo CTA only for signed-out visitors when demo mode is enabled", async () => {
+    demoModeMocks.isDemoModeEnabled.mockReturnValue(true);
+    const signedOut = await renderSignedOut();
+    expect(signedOut).toContain("Try the demo");
+    expect(signedOut).toContain('action="/auth/demo"');
+
+    const signedIn = await renderSignedIn();
+    expect(signedIn).not.toContain("Try the demo");
+  });
+
+  it("explains when Supabase Auth throttles demo sign-in", async () => {
+    const limited = renderToStaticMarkup(
+      await Home({ searchParams: Promise.resolve({ demo: "rate_limited" }) }),
+    );
+    expect(limited).toContain("The demo is busy right now. Please try again shortly.");
   });
 
   it("swaps the header CTAs for a books shortcut when signed in", async () => {

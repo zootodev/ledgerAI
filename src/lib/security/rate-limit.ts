@@ -47,6 +47,8 @@ export const RATE_LIMIT_POLICIES = {
   "account:export": { limit: 10, windowMs: 60 * 60_000 },
   "ask:chat": { limit: 30, windowMs: 60_000 },
   "ask:v2:chat": { limit: 20, windowMs: 60_000 },
+  "demo:enter:ip": { limit: 10, windowMs: 15 * 60_000 },
+  "demo:enter:global": { limit: 60, windowMs: 15 * 60_000 },
   "import:commit": { limit: 5, windowMs: 60_000 },
   "import:preview": { limit: 20, windowMs: 60_000 },
   "export:csv": { limit: 10, windowMs: 60_000 },

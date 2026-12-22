@@ -12,6 +12,10 @@ const verifyOtpMock = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 
+vi.mock("@/lib/auth/demo", () => ({
+  assertNotDemo: vi.fn(async () => undefined),
+}));
+
 vi.mock("@/lib/auth/app-url", () => ({
   getAppBaseUrl: mocks.getAppBaseUrl,
 }));

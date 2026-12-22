@@ -35,6 +35,7 @@ export default async function ImportPage() {
     reportHandledError("import.load.context", error);
     return <ImportLoadError onSignOut={signOutAction} />;
   }
+  if (ctx.isDemo) redirect("/overview");
 
   let accounts: Awaited<ReturnType<typeof listAccounts>>;
   let categories: Awaited<ReturnType<typeof listCategories>>;

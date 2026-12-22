@@ -10,10 +10,11 @@ import { cn } from "@/lib/utils/cn";
 export interface MobileNavProps extends React.HTMLAttributes<HTMLDivElement> {
   open: boolean;
   onClose: () => void;
+  demo?: boolean;
 }
 
 /** Slide-in mobile navigation drawer with the sidebar contents. */
-export function MobileNav({ open, onClose, className }: MobileNavProps) {
+export function MobileNav({ open, onClose, demo = false, className }: MobileNavProps) {
   React.useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
@@ -66,7 +67,7 @@ export function MobileNav({ open, onClose, className }: MobileNavProps) {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto">
-              <Sidebar onNavigate={onClose} />
+              <Sidebar onNavigate={onClose} demo={demo} />
             </div>
           </div>
         </div>

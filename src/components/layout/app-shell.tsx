@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Header, type HeaderProps } from "@/components/layout/header";
 import { MobileNav, MobileMenuButton } from "@/components/layout/mobile-nav";
 import { Logo } from "@/components/layout/logo";
+import { DemoBanner } from "@/components/layout/demo-banner";
 import { DATA_CONTROLLER, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/constants";
 import { cn } from "@/lib/utils/cn";
 
@@ -14,6 +15,8 @@ export interface AppShellProps extends React.HTMLAttributes<HTMLDivElement> {
   header?: Omit<HeaderProps, "onMenuToggle" | "onSignOut">;
   /** Called when the user picks "Sign out" from the user menu. */
   onSignOut?: () => void;
+  /** Show the read-only demo banner and account CTA. */
+  demo?: boolean;
   children: React.ReactNode;
 }
 
@@ -21,6 +24,7 @@ export interface AppShellProps extends React.HTMLAttributes<HTMLDivElement> {
 export function AppShell({
   header,
   onSignOut,
+  demo = false,
   children,
   className,
 }: AppShellProps) {
@@ -37,13 +41,14 @@ export function AppShell({
         >
           <Logo />
         </Link>
-        <Sidebar />
+        <Sidebar demo={demo} />
       </aside>
 
       {/* Mobile nav drawer */}
-      <MobileNav open={navOpen} onClose={() => setNavOpen(false)} />
+      <MobileNav open={navOpen} onClose={() => setNavOpen(false)} demo={demo} />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {demo && <DemoBanner />}
         <Header
           {...header}
           onSignOut={onSignOut}

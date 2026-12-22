@@ -81,6 +81,7 @@ beforeEach(() => {
     user: userA,
     business: businessA,
     prisma: mockPrisma as never,
+    isDemo: false,
   });
   mockedGetAIService.mockReset();
   mockedGetAIService.mockReturnValue(mockAIService);

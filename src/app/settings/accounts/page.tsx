@@ -25,6 +25,8 @@ export default async function SettingsAccountsPage() {
       userName={ctx.user.name ?? undefined}
       userEmail={ctx.user.email}
       businessName={ctx.business.name}
+      demo={ctx.isDemo}
+
       onSignOut={signOutAction}
     >
       <AccountsManager accounts={accounts} currency={ctx.business.currency} />

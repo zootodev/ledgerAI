@@ -56,15 +56,17 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL("/login", baseUrl).toString());
   }
 
-  const limit = await consumeConfiguredLimit("export:csv", ctx.business.id);
-  if (!limit.ok) {
-    return NextResponse.json(
-      { error: RATE_LIMIT_EXCEEDED_MESSAGE },
-      {
-        status: 429,
-        headers: { "Retry-After": String(limit.retryAfterSeconds) },
-      },
-    );
+  if (!ctx.isDemo) {
+    const limit = await consumeConfiguredLimit("export:csv", ctx.business.id);
+    if (!limit.ok) {
+      return NextResponse.json(
+        { error: RATE_LIMIT_EXCEEDED_MESSAGE },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        },
+      );
+    }
   }
 
   // Account scoping is validated against the session business so a foreign id

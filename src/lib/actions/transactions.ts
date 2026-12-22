@@ -1,5 +1,7 @@
 "use server";
 
+import { requireWritableAuthContext } from "@/lib/services/auth-context";
+
 import { revalidatePath } from "next/cache";
 import {
   createTransaction,
@@ -39,6 +41,7 @@ export async function createTransactionAction(
   _prev: TransactionActionState,
   formData: FormData,
 ): Promise<TransactionActionState> {
+  await requireWritableAuthContext();
   try {
     await createTransaction(readInput(formData));
     TRANSACTION_PATHS.forEach((p) => revalidatePath(p));
@@ -53,6 +56,7 @@ export async function updateTransactionAction(
   _prev: TransactionActionState,
   formData: FormData,
 ): Promise<TransactionActionState> {
+  await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   try {
     await updateTransaction(id, readInput(formData));
@@ -65,6 +69,7 @@ export async function updateTransactionAction(
 
 /** Delete a transaction owned by the session business. */
 export async function deleteTransactionAction(formData: FormData): Promise<void> {
+  await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   await deleteTransaction(id);
   TRANSACTION_PATHS.forEach((p) => revalidatePath(p));
@@ -74,6 +79,7 @@ export async function deleteTransactionAction(formData: FormData): Promise<void>
 export async function confirmTransactionCategoryAction(
   formData: FormData,
 ): Promise<TransactionActionState> {
+  await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   try {
     await confirmTransactionCategory(id);
@@ -91,6 +97,7 @@ export async function confirmTransactionCategoryAction(
 export async function setTransactionCategoryAction(
   formData: FormData,
 ): Promise<TransactionActionState> {
+  await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   const raw = String(formData.get("categoryId") ?? "").trim();
   try {

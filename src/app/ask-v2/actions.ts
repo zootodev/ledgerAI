@@ -47,6 +47,7 @@ import {
   type AskV2TraceResultKind,
 } from "@/lib/observability/ask-v2-trace";
 import { isAskV2Enabled } from "@/lib/ask-v2/config";
+import { assertNotDemo } from "@/lib/auth/demo";
 import { requireAuthContext } from "@/lib/services/auth-context";
 import {
   consumeConfiguredLimit,
@@ -243,6 +244,8 @@ async function narrateVerifiedAnswer(input: {
  * provider failures are typed non-answers.
  */
 export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
+  // Demo sessions never reach any Ask surface, including telemetry/persistence.
+  await assertNotDemo("Ask isn’t available in the demo.");
   // B-2: independent surface gate. Enforced server-side BEFORE any interpreter,
   // narrator, finance execution, persistence, or telemetry runs.
   if (!isAskV2Enabled()) return v2DisabledResponse();
@@ -585,6 +588,8 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
  * AuthorizationError so an unauthenticated client redirects to /login.
  */
 export async function askV2Turn(input: AskV2Request): Promise<AskV2Response> {
+  // Demo sessions never reach any Ask surface, including telemetry/persistence.
+  await assertNotDemo("Ask isn’t available in the demo.");
   // B-2: independent surface gate. Enforced server-side BEFORE any finance
   // execution, persistence, or telemetry runs.
   if (!isAskV2Enabled()) return v2DisabledResponse();

@@ -125,6 +125,7 @@ beforeEach(() => {
     user: { id: "auth-user-a", email: "a@example.com" },
     business: { id: "biz-a", name: "A Ltd", currency: "GBP" },
     prisma: {} as never,
+    isDemo: false,
   });
   vi.mocked(getReportData).mockResolvedValue(reportData);
 });

@@ -4,6 +4,10 @@ vi.mock("@/lib/auth/app-url", () => ({
   getAppBaseUrl: vi.fn(async () => "http://172.20.10.2:3000"),
 }));
 
+vi.mock("@/lib/auth/demo", () => ({
+  isDemoSession: vi.fn(async () => false),
+}));
+
 vi.mock("@/lib/auth/supabase", () => ({
   getSupabaseServer: vi.fn(),
 }));

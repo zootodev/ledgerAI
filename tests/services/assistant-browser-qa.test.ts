@@ -79,6 +79,7 @@ beforeEach(() => {
     user: userA,
     business: businessA,
     prisma: mockPrisma as never,
+    isDemo: false,
   });
   mockedGetAIService.mockReset();
   mockedGetAIService.mockReturnValue(mockAIService);
@@ -446,6 +447,7 @@ describe("browser QA: savings both-readings are explicit and honest", () => {
       user: userA,
       business: { ...businessA, currency: "GBP" },
       prisma: mockPrisma as never,
+      isDemo: false,
     });
     seedSavingsClarification();
     stubExpenseMetrics(

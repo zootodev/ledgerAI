@@ -4,6 +4,11 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
+const authContextMocks = vi.hoisted(() => ({
+  requireWritableAuthContext: vi.fn(async () => ({ isDemo: false })),
+}));
+vi.mock("@/lib/services/auth-context", () => authContextMocks);
+
 vi.mock("@/lib/services/business", () => ({
   getBusinessProfile: vi.fn(),
   updateBusiness: vi.fn(),
@@ -36,6 +41,7 @@ function formData(overrides: Record<string, string> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  authContextMocks.requireWritableAuthContext.mockResolvedValue({ isDemo: false });
   mockGetBusinessProfile.mockResolvedValue({
     id: "biz-a",
     name: "Zooto Fashion",

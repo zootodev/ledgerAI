@@ -4,6 +4,7 @@ import { getAppBaseUrl } from "@/lib/auth/app-url";
 import { parseEmailOtpType } from "@/lib/auth/email-otp";
 import { resolvePostVerificationTarget } from "@/lib/auth/post-auth";
 import { getSupabaseServer } from "@/lib/auth/supabase";
+import { isDemoSession } from "@/lib/auth/demo";
 
 /**
  * One-time callback that Supabase redirects to after a user clicks a link in
@@ -27,6 +28,11 @@ import { getSupabaseServer } from "@/lib/auth/supabase";
  * therefore stay side-effect free for `token_hash` links.
  */
 export async function GET(request: Request) {
+  if (await isDemoSession()) {
+    const baseUrl = await getAppBaseUrl();
+    return NextResponse.redirect(new URL("/overview", baseUrl));
+  }
+
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const tokenHash = url.searchParams.get("token_hash");

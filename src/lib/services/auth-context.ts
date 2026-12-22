@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { getCurrentUser, type SessionUser } from "@/lib/auth/server";
 import { getPrismaClient } from "@/lib/db/client";
 import { retryOnTransient } from "@/lib/db/transient";
+import { DemoModeError, isDemoUser } from "@/lib/auth/demo";
 
 /** Raised when an authenticated owner context cannot be established. */
 export class AuthorizationError extends Error {
@@ -175,7 +176,19 @@ export async function requireAuthContext() {
     throw new AuthorizationError("No business is set up for this account.");
   }
 
-  return { user, business, prisma };
+  return { user, business, prisma, isDemo: isDemoUser(user) };
+}
+
+/**
+ * Like requireAuthContext(), but refuses demo sessions. Use this for every
+ * mutating server action/route so demo mode is read-only by default.
+ */
+export async function requireWritableAuthContext() {
+  const ctx = await requireAuthContext();
+  if (ctx.isDemo) {
+    throw new DemoModeError("This action isn’t available in the demo.");
+  }
+  return ctx;
 }
 
 /** Non-throwing variant returning null when no context exists (e.g. nav). */
@@ -186,7 +199,7 @@ export async function getAuthContext() {
   if (!prisma) return null;
   const business = await getPrimaryBusiness(user.id);
   if (!business) return null;
-  return { user, business, prisma };
+  return { user, business, prisma, isDemo: isDemoUser(user) };
 }
 
 export type { SessionUser };

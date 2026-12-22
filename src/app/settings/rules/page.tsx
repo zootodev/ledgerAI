@@ -25,6 +25,8 @@ export default async function SettingsRulesPage() {
       userName={ctx.user.name ?? undefined}
       userEmail={ctx.user.email}
       businessName={ctx.business.name}
+      demo={ctx.isDemo}
+
       onSignOut={signOutAction}
     >
       <RulesManager rules={rules} />

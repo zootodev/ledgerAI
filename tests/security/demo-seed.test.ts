@@ -3,15 +3,22 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   DEMO_EMAIL,
+  DEMO_ACCOUNT_EMAIL_ENV,
   DEMO_PASSWORD_ENV,
+  demoEmailFromEnv,
   demoPasswordFromEnv,
   demoSeedAllowed,
 } from "@/lib/security/demo-seed";
+import { expandDemoTransactions } from "@/lib/security/demo-transactions";
 
 describe("demoSeedAllowed (SG1-01 gate)", () => {
-  it("blocks seeding outright when NODE_ENV=production", () => {
+  it("requires the production-specific opt-in under NODE_ENV=production", () => {
     expect(demoSeedAllowed({ NODE_ENV: "production", SEED_ALLOW: "development" }).allowed).toBe(
       false,
+    );
+    expect(demoSeedAllowed({ NODE_ENV: "production" }).allowed).toBe(false);
+    expect(demoSeedAllowed({ NODE_ENV: "production", SEED_ALLOW: "production" }).allowed).toBe(
+      true,
     );
   });
 
@@ -21,9 +28,18 @@ describe("demoSeedAllowed (SG1-01 gate)", () => {
     expect(demoSeedAllowed({ NODE_ENV: "give-me-data" }).allowed).toBe(false);
   });
 
-  it("refuses any SEED_ALLOW value other than development", () => {
+  it("refuses unknown seed intents", () => {
     expect(demoSeedAllowed({ SEED_ALLOW: "staging" }).allowed).toBe(false);
-    expect(demoSeedAllowed({ SEED_ALLOW: "production" }).allowed).toBe(false);
+    expect(demoSeedAllowed({ SEED_ALLOW: "production", NODE_ENV: "test" }).allowed).toBe(false);
+  });
+
+  describe("demoEmailFromEnv", () => {
+    it("uses the stable demo email by default and normalises overrides", () => {
+      expect(demoEmailFromEnv({})).toBe(DEMO_EMAIL);
+      expect(demoEmailFromEnv({ [DEMO_ACCOUNT_EMAIL_ENV]: "  DEMO@example.com " })).toBe(
+        "demo@example.com",
+      );
+    });
   });
 
   it("allows only an explicit development intent", () => {
@@ -83,7 +99,62 @@ describe("prisma/seed.ts guard", () => {
     expect(seedSource).not.toMatch(/DEMO_PASSWORD\b[^\n]*\$\{/);
   });
 
-  it("targets the demo tenant by the stable dev email identifier", () => {
-    expect(seedSource).toMatch(/\bDEMO_EMAIL\b/);
+  it("targets the configured demo tenant identifier", () => {
+    expect(seedSource).toContain("demoEmailFromEnv(process.env)");
+  });
+});
+
+describe("expandDemoTransactions", () => {
+  const templates = [
+    { date: "2026-06-03", description: "CUSTOMER PAYMENT - DRESS", amount: "45000.00" },
+    { date: "2026-06-03", description: "CUSTOMER PAYMENT - DRESS ORDER", amount: "45000.00" },
+    {
+      date: "2026-06-08",
+      description: "STORE SNACKS - STAFF",
+      amount: "4500.00",
+      aiConfidence: "0.3200",
+    },
+    { date: "2026-07-11", description: "MTN DATA", amount: "5500.00" },
+    { date: "2026-06-30", description: "MONTH END POS", amount: "12000.00" },
+    { date: "2026-08-26", description: "CUSTOMER PAYMENT - SUIT", amount: "54000.00" },
+  ];
+
+  it("covers the six full months and current month-to-date without future dates", () => {
+    const now = new Date("2027-01-15T12:00:00Z");
+    const expanded = expandDemoTransactions(templates, now);
+    const months = [...new Set(expanded.map((transaction) => transaction.date.slice(0, 7)))];
+
+    expect(months).toEqual([
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+      "2027-01",
+    ]);
+    expect(expanded.every((transaction) => transaction.date <= "2027-01-15")).toBe(true);
+    expect(expanded.some((transaction) => transaction.date === "2027-01-03")).toBe(true);
+  });
+
+  it("keeps the near-duplicate pair and low-confidence sample in generated months", () => {
+    const expanded = expandDemoTransactions(templates, new Date("2027-01-15T12:00:00Z"));
+    const julyPair = expanded.filter((transaction) => transaction.date === "2026-07-03");
+
+    expect(julyPair.map((transaction) => transaction.description)).toEqual([
+      "CUSTOMER PAYMENT - DRESS",
+      "CUSTOMER PAYMENT - DRESS ORDER",
+    ]);
+    expect(expanded.some((transaction) => transaction.aiConfidence === "0.3200")).toBe(true);
+  });
+
+  it("includes a clamped month-end transaction when that day has arrived", () => {
+    const expanded = expandDemoTransactions(templates, new Date("2027-02-28T12:00:00Z"));
+    expect(
+      expanded.some(
+        (transaction) =>
+          transaction.description === "MONTH END POS" && transaction.date === "2027-02-28",
+      ),
+    ).toBe(true);
   });
 });

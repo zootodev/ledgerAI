@@ -8,6 +8,7 @@ import {
   seedPrimaryBusiness,
   type PrimaryBusiness,
 } from "@/lib/services/auth-context";
+import { isDemoUser } from "@/lib/auth/demo";
 import { redirect } from "next/navigation";
 import { profileUpdateSchema } from "@/lib/validation/index";
 import { zErrorMessage } from "@/lib/validation/index";
@@ -412,6 +413,10 @@ export async function ensureOnboarding(
   const { bounce = true } = options;
   const user = await getCurrentUser();
   if (!user) return null;
+
+  // The seeded demo profile/business are pre-provisioned. Never write on a
+  // demo page render (read-only shared account).
+  if (isDemoUser(user)) return { id: user.id, email: user.email };
 
   await syncUserProfile(user.id, user.email, user.name);
   const businessName = user.name?.split(/\s+/).filter(Boolean)[0] || "My business";

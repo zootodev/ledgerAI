@@ -6,7 +6,7 @@ LedgerAI turns raw transactions into organised income, expenses, and profit repo
 
 ## Features (MVP)
 
-- **Auth & multi-tenant workspace** — email/password sign-up and sign-in via Supabase Auth; every row scoped to your business; Postgres RLS as defence in depth.
+- **Auth & multi-tenant workspace** — email/password sign-up and sign-in via Supabase Auth; every row scoped to the signed-in user's business in the server-side data layer.
 - **Onboarding** — a short guided setup (business name, type, country, currency, size) the first time you sign in.
 - **Transactions** — list, create, edit, and delete with inline validation, search, filters, and CSV export.
 - **Categories & rules** — system defaults plus custom categories; categorisation rules with preview-before-save; imports learn from your corrections.
@@ -59,7 +59,9 @@ All configuration is documented inline in [`.env.example`](.env.example). The sh
 | `SUPABASE_SERVICE_ROLE_KEY` | **Server-only.** Admin operations (e.g. account deletion) |
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | Optional LLM provider; deterministic fallbacks work without a key |
 | `ASK_V2_ENABLED` | Independent gate for the `/ask-v2` surface — default `false` |
-| `SEED_ALLOW`, `SEED_DEMO_PASSWORD` | Dev/test-only demo seed; refused when `NODE_ENV=production` |
+| `DEMO_MODE_ENABLED`, `DEMO_LOGIN_PASSWORD` | Shared demo entry (default off); use only after the demo account and data are provisioned |
+| `DEMO_ACCOUNT_EMAIL` | Optional shared demo identity; defaults to `demo@zooto.local` |
+| `SEED_ALLOW`, `SEED_DEMO_PASSWORD` | Explicit one-off demo seed opt-in and password; see the shared demo setup below |
 | `NEXT_PUBLIC_APP_URL` | Public base URL for emailed links (empty in dev = derived from request) |
 
 ## Scripts
@@ -110,8 +112,45 @@ tests/            Vitest suites
 
 - Never commit `.env` or real credentials; `.env.example` documents the shape only.
 - The service-role key and AI keys are server-only; the anon key is the only browser-visible credential.
-- The demo seed refuses to run in production and its password comes from the environment, never source.
+- Prisma uses a privileged database connection, so tenant separation (including demo isolation) is enforced by server-side session-to-business scoping rather than database RLS policies.
+- The demo seed requires an explicit environment-specific opt-in, and its password comes from the environment, never source.
 - Account deletion uses the Supabase Admin API with strict post-verification checks.
+
+## Shared read-only demo
+
+The public demo is a single fictional Zooto Fashion Store account. It is disabled
+unless `DEMO_MODE_ENABLED=true`; the signed-out landing page then offers **Try
+the demo**. The app identifies the demo by the email in the verified Supabase
+session, not by a client cookie. Server actions deny writes, Ask and imports are
+unavailable, account export is denied, and report CSV export remains available.
+
+To prepare a local/test database, set `SEED_ALLOW=development` and
+`SEED_DEMO_PASSWORD` before running `npm run db:seed`. For a production demo,
+prepare the credentials and run the seed manually from a trusted machine with
+the intended production database URL:
+
+```powershell
+$env:NODE_ENV = "production"
+$env:DATABASE_URL = "<production Prisma-compatible database URL>"
+$env:NEXT_PUBLIC_SUPABASE_URL = "<production Supabase URL>"
+$env:SUPABASE_SERVICE_ROLE_KEY = "<production service-role key>"
+$env:SEED_ALLOW = "production"
+$env:SEED_DEMO_PASSWORD = "<new strong demo password>"
+$env:DEMO_ACCOUNT_EMAIL = "demo@zooto.local" # optional; this is the default
+npm run db:seed -- --reset
+```
+
+Use the matching Supabase project and database. `--reset` replaces only the demo
+business's seeded transactions, accounts, imports, insights and rules; it does
+not touch other businesses. The seed does not change the password of an already
+existing Auth user, so use that account's current password or explicitly
+coordinate its credential separately. After seeding, set `DEMO_MODE_ENABLED=true`
+and `DEMO_LOGIN_PASSWORD` to the matching password in the app's runtime
+environment. Do not set `SEED_ALLOW` or `SEED_DEMO_PASSWORD` in Vercel. Supabase
+Auth can throttle sign-in; a 429 returns visitors to the landing page with a
+retry message. Refresh the sample manually by rerunning the seed with
+`--reset`; dates roll forward to the latest six full months plus the current
+month-to-date. There is no automatic reseed.
 
 ## Deployment
 

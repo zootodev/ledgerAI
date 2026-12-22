@@ -1,5 +1,7 @@
 "use server";
 
+import { requireWritableAuthContext } from "@/lib/services/auth-context";
+
 import { revalidatePath } from "next/cache";
 import { deleteCategoryRule, listCategoryRules } from "@/lib/services/rules";
 import type { CategoryRuleDto } from "@/types";
@@ -17,6 +19,7 @@ export async function getCategoryRulesAction(): Promise<CategoryRuleDto[]> {
 export async function deleteCategoryRuleAction(
   formData: FormData,
 ): Promise<{ ok?: boolean; error?: string }> {
+  await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   try {
     await deleteCategoryRule(id);

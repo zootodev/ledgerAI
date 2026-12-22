@@ -1,5 +1,7 @@
 "use server";
 
+import { requireWritableAuthContext } from "@/lib/services/auth-context";
+
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { updateBusiness } from "@/lib/services/business";
@@ -52,6 +54,7 @@ export async function completeOnboardingAction(
   _prev: OnboardingActionState,
   formData: FormData,
 ): Promise<OnboardingActionState> {
+  await requireWritableAuthContext();
   const parsed = onboardingSchema.safeParse({
     name: String(formData.get("name") ?? ""),
     type: String(formData.get("type") ?? ""),

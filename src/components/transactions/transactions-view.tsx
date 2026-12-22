@@ -65,6 +65,8 @@ export interface TransactionsViewProps {
   userEmail: string;
   businessName: string;
   onSignOut?: () => void;
+  /** Show the read-only demo banner. */
+  demo?: boolean;
 }
 
 const typeTone: Record<string, "success" | "danger" | "default"> = {
@@ -114,6 +116,7 @@ export function TransactionsView({
   userEmail,
   businessName,
   onSignOut,
+  demo = false,
 }: TransactionsViewProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -241,11 +244,13 @@ export function TransactionsView({
   };
 
   const openCreate = () => {
+    if (demo) return;
     setEditing(null);
     setFormOpen(true);
   };
 
   const openEdit = (tx: TransactionServiceData) => {
+    if (demo) return;
     setEditing({
       id: tx.id,
       date: tx.date,
@@ -416,7 +421,7 @@ export function TransactionsView({
       headerClassName: "min-w-32",
       cell: (t) => {
         const c = t.categoryId ? categoriesById.get(t.categoryId) : undefined;
-        if (!reviewMode) {
+        if (!reviewMode || demo) {
           return c ? (
             <Badge tone={c.type === "income" ? "brand" : "info"}>{c.name}</Badge>
           ) : (
@@ -497,38 +502,42 @@ export function TransactionsView({
       headerClassName: "min-w-28",
       cell: renderAmount,
     },
-    {
-      key: "actions",
-      header: "",
-      align: "right",
-      className: "min-w-24",
-      headerClassName: "min-w-24",
-      cell: (t) => (
-        <div
-          className="inline-flex items-center gap-1"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Edit"
-            aria-describedby={`tx-${t.id}-description`}
-            onClick={() => openEdit(t)}
-          >
-            <Pencil className="h-4 w-4" aria-hidden="true" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Delete"
-            aria-describedby={`tx-${t.id}-description`}
-            onClick={() => setDeleteTarget(t)}
-          >
-            <Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />
-          </Button>
-        </div>
-      ),
-    },
+    ...(demo
+      ? []
+      : [
+          {
+            key: "actions",
+            header: "",
+            align: "right",
+            className: "min-w-24",
+            headerClassName: "min-w-24",
+            cell: (t: TransactionServiceData) => (
+              <div
+                className="inline-flex items-center gap-1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Edit"
+                  aria-describedby={`tx-${t.id}-description`}
+                  onClick={() => openEdit(t)}
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Delete"
+                  aria-describedby={`tx-${t.id}-description`}
+                  onClick={() => setDeleteTarget(t)}
+                >
+                  <Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />
+                </Button>
+              </div>
+            ),
+          } satisfies Column<TransactionServiceData>,
+        ]),
   ];
 
   const currentSort: SortState = {
@@ -546,6 +555,7 @@ export function TransactionsView({
   return (
     <AppShell
       onSignOut={onSignOut}
+      demo={demo}
       header={{
         title,
         user: userName ? { name: userName, email: userEmail } : null,
@@ -563,9 +573,11 @@ export function TransactionsView({
                 : `${result.total} ${result.total === 1 ? "record" : "records"} · ${businessName}`}
             </p>
           </div>
-          <Button onClick={openCreate} leftIcon={<Plus className="h-4 w-4" />}>
-            Add transaction
-          </Button>
+          {!demo && (
+            <Button onClick={openCreate} leftIcon={<Plus className="h-4 w-4" />}>
+              Add transaction
+            </Button>
+          )}
         </div>
 
         {!loadError && (

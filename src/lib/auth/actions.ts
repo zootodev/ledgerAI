@@ -20,6 +20,7 @@ import {
 } from "@/lib/services/mfa";
 import { deleteUserAccount } from "@/lib/services/account";
 import { getCurrentUser } from "@/lib/auth/server";
+import { assertNotDemo } from "@/lib/auth/demo";
 import { clearLastSeenCookie } from "@/lib/auth/last-seen-cookie";
 import { resolvePostAuthRedirect } from "@/lib/auth/redirect";
 import { getAppBaseUrl } from "@/lib/auth/app-url";
@@ -66,6 +67,7 @@ export async function loginAction(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
+  await assertNotDemo();
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
 
@@ -124,6 +126,7 @@ export async function signupAction(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
+  await assertNotDemo();
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
   const name = String(formData.get("name") ?? "");
@@ -194,6 +197,7 @@ export async function signupAction(
 }
 
 export async function signOutAction(): Promise<void> {
+  // Deliberately available in demo so the shared session can be cleared.
   await signOut();
   await clearLastSeenCookie();
   redirect("/login");
@@ -203,6 +207,7 @@ export async function forgotPasswordAction(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
+  await assertNotDemo();
   const email = String(formData.get("email") ?? "").trim();
 
   if (!email) {
@@ -249,6 +254,7 @@ export async function updatePasswordAction(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
+  await assertNotDemo();
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
 
@@ -299,6 +305,7 @@ export async function verifyMfaAction(
   _prev: MfaFormState,
   formData: FormData,
 ): Promise<MfaFormState> {
+  await assertNotDemo();
   const code = String(formData.get("code") ?? "");
   // `next` round-trips through the challenge form, so it is re-validated here
   // with the same allowlist + resolved-origin check every other post-auth
@@ -333,6 +340,7 @@ export async function enrollMfaAction(
   _prev: MfaEnrollState,
   _formData: FormData,
 ): Promise<MfaEnrollState> {
+  await assertNotDemo();
   const result = await startTotpEnrollment();
   if (!result.ok) return { error: result.error };
   return {
@@ -347,6 +355,7 @@ export async function confirmMfaAction(
   _prev: MfaFormState,
   formData: FormData,
 ): Promise<MfaFormState> {
+  await assertNotDemo();
   const factorId = String(formData.get("factorId") ?? "");
   const code = String(formData.get("code") ?? "");
 
@@ -362,6 +371,7 @@ export async function disableMfaAction(
   _prev: MfaFormState,
   formData: FormData,
 ): Promise<MfaFormState> {
+  await assertNotDemo();
   const code = String(formData.get("code") ?? "");
 
   const result = await disableTotp(code);
@@ -376,6 +386,7 @@ export async function disableMfaAction(
  * this session too. Called from Settings > Security.
  */
 export async function signOutEverywhereAction(): Promise<void> {
+  await assertNotDemo();
   await signOutEverywhere();
   redirect("/login");
 }
@@ -388,6 +399,7 @@ export async function resendVerificationAction(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
+  await assertNotDemo();
   const email = String(formData.get("email") ?? "").trim();
 
   if (!email) {
@@ -432,6 +444,7 @@ export async function deleteAccountAction(
   _prev: AccountActionState,
   formData: FormData,
 ): Promise<AccountActionState> {
+  await assertNotDemo();
   const confirmation = String(formData.get("confirm") ?? "");
 
   const result = await deleteUserAccount(confirmation);

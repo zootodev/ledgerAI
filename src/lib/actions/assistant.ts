@@ -19,7 +19,11 @@ import {
   ConversationNotFoundError,
 } from "@/lib/services/assistant-conversations";
 import { isAskEnabled } from "@/lib/ask/config";
-import { requireAuthContext, AuthorizationError } from "@/lib/services/auth-context";
+import { assertNotDemo } from "@/lib/auth/demo";
+import {
+  requireAuthContext,
+  AuthorizationError,
+} from "@/lib/services/auth-context";
 import {
   consumeConfiguredLimit,
   RATE_LIMIT_EXCEEDED_MESSAGE,
@@ -42,6 +46,7 @@ export async function askAssistant(
 ): Promise<AskAssistantReturn> {
   // Defence in depth: the v1 surface is on hold, so no action may run even if
   // a future entry point forgets the page-level gate.
+  await assertNotDemo("Ask isn’t available in the demo.");
   if (!isAskEnabled()) return { kind: "error", text: ASK_DISABLED_TEXT };
   try {
     const ctx = await requireAuthContext();
@@ -71,6 +76,7 @@ export type ListConversationsResult =
   | { ok: false };
 
 export async function listConversationsAction(): Promise<ListConversationsResult> {
+  await assertNotDemo("Ask isn’t available in the demo.");
   if (!isAskEnabled()) return { ok: false };
   try {
     const conversations = await listConversations();
@@ -92,6 +98,7 @@ export type GetConversationResult =
 export async function getConversationAction(
   conversationId: string,
 ): Promise<GetConversationResult> {
+  await assertNotDemo("Ask isn’t available in the demo.");
   if (!isAskEnabled()) return { ok: false, gone: false };
   try {
     const result = await getConversationWithMessages(conversationId);
@@ -111,6 +118,7 @@ export async function renameConversationAction(
   conversationId: string,
   title: string,
 ): Promise<{ ok: boolean }> {
+  await assertNotDemo("Ask isn’t available in the demo.");
   if (!isAskEnabled()) return { ok: false };
   try {
     return await renameConversation(conversationId, title);
@@ -123,6 +131,7 @@ export async function renameConversationAction(
 export async function deleteConversationAction(
   conversationId: string,
 ): Promise<{ ok: boolean }> {
+  await assertNotDemo("Ask isn’t available in the demo.");
   if (!isAskEnabled()) return { ok: false };
   try {
     return await deleteConversation(conversationId);
@@ -133,6 +142,7 @@ export async function deleteConversationAction(
 }
 
 export async function deleteAllConversationsAction(): Promise<{ ok: boolean }> {
+  await assertNotDemo("Ask isn’t available in the demo.");
   if (!isAskEnabled()) return { ok: false };
   try {
     return await deleteAllConversations();

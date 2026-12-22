@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseServer } from "@/lib/auth/supabase";
+import { isDemoEmail } from "@/lib/auth/demo";
+import { isSameOriginRequest } from "@/lib/security/request-origin";
 import {
   LAST_SEEN_COOKIE,
   lastSeenCookieOptions,
@@ -27,23 +29,8 @@ function empty(status: number): NextResponse {
   return new NextResponse(null, { status, headers: NO_STORE_HEADERS });
 }
 
-/** Browser POSTs must originate from this app; non-browser probes may omit Origin. */
-function isSameOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      return new URL(origin).origin === request.nextUrl.origin;
-    } catch {
-      return false;
-    }
-  }
-
-  const fetchSite = request.headers.get("sec-fetch-site");
-  return !fetchSite || fetchSite === "same-origin";
-}
-
 export async function POST(request: NextRequest) {
-  if (!isSameOrigin(request)) return empty(403);
+  if (!isSameOriginRequest(request)) return empty(403);
 
   const supabase = await getSupabaseServer();
   if (!supabase) return empty(401);
@@ -52,6 +39,7 @@ export async function POST(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return empty(401);
+  if (isDemoEmail(user.email)) return empty(204);
 
   const limits = resolveSessionLimits();
   const response = empty(204);

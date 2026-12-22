@@ -84,6 +84,7 @@ beforeEach(() => {
     user: { id: "u-1", email: "a@example.com" },
     business: { id: "biz-1", name: "A Ltd", currency: "NGN" },
     prisma: {} as never,
+    isDemo: false,
   });
   rateLimitMocks.consumeConfiguredLimit.mockResolvedValue({
     ok: true,

@@ -18,6 +18,8 @@ export interface SettingsShellProps {
   userEmail: string;
   businessName: string;
   onSignOut?: () => void;
+  /** Show the read-only demo banner. */
+  demo?: boolean;
   children: React.ReactNode;
 }
 
@@ -26,6 +28,7 @@ export function SettingsShell({
   userName,
   userEmail,
   onSignOut,
+  demo = false,
   children,
 }: SettingsShellProps) {
   const router = useRouter();
@@ -43,6 +46,7 @@ export function SettingsShell({
   return (
     <AppShell
       onSignOut={onSignOut}
+      demo={demo}
       header={{
         title: "Settings",
         user: userName ? { name: userName, email: userEmail } : null,
@@ -68,7 +72,23 @@ export function SettingsShell({
           ]}
         />
 
-        {children}
+        {demo ? (
+          <div className="space-y-3">
+            <p id="demo-settings-readonly" className="text-sm text-muted">
+              Settings are read-only in the demo.
+            </p>
+            <fieldset
+              disabled
+              aria-describedby="demo-settings-readonly"
+              className="min-w-0 space-y-6"
+            >
+              <legend className="sr-only">Read-only demo settings</legend>
+              {children}
+            </fieldset>
+          </div>
+        ) : (
+          children
+        )}
       </div>
     </AppShell>
   );

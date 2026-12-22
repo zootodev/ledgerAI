@@ -1,5 +1,7 @@
 "use server";
 
+import { requireWritableAuthContext } from "@/lib/services/auth-context";
+
 import { revalidatePath } from "next/cache";
 import {
   applyReviewAction,
@@ -28,6 +30,7 @@ function revalidateReview() {
 export async function applyReviewGroupAction(
   formData: FormData,
 ): Promise<ReviewActionState> {
+  await requireWritableAuthContext();
   const groupKey = String(formData.get("groupKey") ?? "");
   const categoryId = String(formData.get("categoryId") ?? "").trim() || undefined;
   try {
@@ -48,6 +51,7 @@ export async function applyReviewGroupAction(
 export async function markOwnTransferGroupAction(
   formData: FormData,
 ): Promise<ReviewActionState> {
+  await requireWritableAuthContext();
   const groupKey = String(formData.get("groupKey") ?? "");
   try {
     const result = await markOwnTransferGroup({ groupKey });
@@ -68,6 +72,7 @@ export async function markOwnTransferGroupAction(
 export async function acceptAllRemainingAction(
   formData: FormData,
 ): Promise<ReviewActionState> {
+  await requireWritableAuthContext();
   // The form carries a confirmation summary only; row selection is server-side.
   void formData;
   try {
@@ -88,6 +93,7 @@ export async function acceptAllRemainingAction(
 export async function undoReviewGroupAction(
   formData: FormData,
 ): Promise<ReviewActionState> {
+  await requireWritableAuthContext();
   try {
     const token = String(formData.get("token") ?? "");
     const restored = await undoReviewAction(token);

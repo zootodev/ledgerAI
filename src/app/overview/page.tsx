@@ -62,6 +62,8 @@ export default async function OverviewPage({
           <OverviewCharts currency={ctx.business.currency} range={range} />
         </Suspense>
       }
+      demo={ctx.isDemo}
+
       onSignOut={signOutAction}
     />
   );

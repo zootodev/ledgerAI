@@ -17,6 +17,8 @@ export interface OverviewShellProps {
   /** Server-rendered analytics charts (Suspense-wrapped). */
   charts?: React.ReactNode;
   onSignOut?: () => void;
+  /** Show the read-only demo banner. */
+  demo?: boolean;
 }
 
 /** Authenticated overview shell: header + range control + KPI grid + charts. */
@@ -30,10 +32,12 @@ export function OverviewShell({
   kpis,
   charts,
   onSignOut,
+  demo = false,
 }: OverviewShellProps) {
   return (
     <AppShell
       onSignOut={onSignOut}
+      demo={demo}
       header={{
         title: "Overview",
         user: userName ? { name: userName, email: userEmail } : null,

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils/cn";
 
 export interface SidebarProps extends React.HTMLAttributes<HTMLElement> {
   onNavigate?: () => void;
+  demo?: boolean;
 }
 
 function SidebarNavLink({
@@ -55,36 +56,42 @@ function SidebarNavLink({
   );
 }
 
-export function Sidebar({ onNavigate, className }: SidebarProps) {
+export function Sidebar({ onNavigate, demo = false, className }: SidebarProps) {
   const pathname = usePathname();
 
   return (
     <nav aria-label="Main" className={cn("flex h-full flex-col gap-5 px-3 py-5", className)}>
-      {NAV_SECTIONS.map((section) => (
-        <div key={section.title} className="flex flex-col">
-          {section.items.length > 0 && (
+      {NAV_SECTIONS.map((section) => {
+        const items = demo
+          ? section.items.filter(
+              (item) => item.href !== "/import" && !item.href.startsWith("/ask"),
+            )
+          : section.items;
+        if (items.length === 0) return null;
+        return (
+          <div key={section.title} className="flex flex-col">
             <p className="px-3 pb-1.5 text-[11px] font-medium text-subtle">
               {section.title}
             </p>
-          )}
-          <div className="flex flex-col gap-0.5">
-            {section.items.map((item) => {
-              const active = pathname === item.href || pathname.startsWith(item.href + "/");
-              return (
-                <SidebarNavLink
-                  key={item.href}
-                  href={item.href}
-                  label={item.label}
-                  badge={item.badge}
-                  icon={item.icon}
-                  active={active}
-                  onNavigate={onNavigate}
-                />
-              );
-            })}
+            <div className="flex flex-col gap-0.5">
+              {items.map((item) => {
+                const active = pathname === item.href || pathname.startsWith(item.href + "/");
+                return (
+                  <SidebarNavLink
+                    key={item.href}
+                    href={item.href}
+                    label={item.label}
+                    badge={item.badge}
+                    icon={item.icon}
+                    active={active}
+                    onNavigate={onNavigate}
+                  />
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </nav>
   );
 }

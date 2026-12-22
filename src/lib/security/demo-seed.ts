@@ -1,12 +1,12 @@
 /**
  * Demo-seed safety gate (SG1-01 remediation).
  *
- * The demo credential must never be hard-coded and demo seeding must never be
- * able to run against a production environment. This module is the single
- * source of truth for both rules; the seed script (prisma/seed.ts) consults it
- * and refuses to run otherwise.
+ * The demo credential must never be hard-coded. Demo seeding requires an
+ * explicit environment-specific opt-in; production seeding remains an
+ * operator-run action and is never performed by the app.
  */
 export const DEMO_EMAIL = "demo@zooto.local";
+export const DEMO_ACCOUNT_EMAIL_ENV = "DEMO_ACCOUNT_EMAIL";
 export const DEMO_PASSWORD_ENV = "SEED_DEMO_PASSWORD";
 
 export interface DemoSeedGate {
@@ -15,29 +15,34 @@ export interface DemoSeedGate {
 }
 
 /**
- * Seeding requires an EXPLICIT development opt-in:
- *   - never when NODE_ENV=production;
- *   - only when SEED_ALLOW=development is set (an accidental `npm run db:seed`
- *     in any other shell or environment is refused, not "allowed by default").
+ * Seeding requires an EXPLICIT environment-specific opt-in:
+ *   - production requires NODE_ENV=production and SEED_ALLOW=production;
+ *   - all other environments require SEED_ALLOW=development.
  */
 export type DemoSeedEnv = Record<string, string | undefined>;
 
 export function demoSeedAllowed(env: DemoSeedEnv = process.env): DemoSeedGate {
   if (env.NODE_ENV === "production") {
-    return {
-      allowed: false,
-      reason: "Demo seeding is development/test only; refusing to run with NODE_ENV=production.",
-    };
+    return env.SEED_ALLOW === "production"
+      ? { allowed: true }
+      : {
+          allowed: false,
+          reason: "Production demo seeding requires the explicit SEED_ALLOW=production opt-in.",
+        };
   }
   if (env.SEED_ALLOW !== "development") {
     return {
       allowed: false,
       reason:
-        "Demo seeding is opt-in: set SEED_ALLOW=development (and NODE_ENV to something other " +
-        "than production) to run it. It will not seed by default.",
+        "Demo seeding is opt-in: set SEED_ALLOW=development outside production. It will not seed by default.",
     };
   }
   return { allowed: true };
+}
+
+export function demoEmailFromEnv(env: DemoSeedEnv = process.env): string {
+  const configured = env[DEMO_ACCOUNT_EMAIL_ENV]?.trim().toLowerCase();
+  return configured || DEMO_EMAIL;
 }
 
 /**

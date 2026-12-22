@@ -82,6 +82,8 @@ export default async function ReportsPage({
         </Suspense>
       }
       actions={<PrintButton />}
+      demo={ctx.isDemo}
+
       onSignOut={signOutAction}
     />
   );

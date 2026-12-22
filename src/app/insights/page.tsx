@@ -39,6 +39,7 @@ export default async function InsightsPage({
           userEmail={ctx.user.email}
           businessName={ctx.business.name}
           currency={ctx.business.currency}
+          demo={ctx.isDemo}
           insights={[]}
           rangeControl={
             <AnalyticsRangeControl from={range?.dateFrom} to={range?.dateTo} params={raw} />
@@ -63,6 +64,7 @@ export default async function InsightsPage({
         userEmail={ctx.user.email}
         businessName={ctx.business.name}
         currency={ctx.business.currency}
+        demo={ctx.isDemo}
         params={raw}
         range={range}
       />
@@ -75,6 +77,7 @@ async function InsightsLoader({
   userEmail,
   businessName,
   currency,
+  demo,
   params,
   range,
 }: {
@@ -82,6 +85,7 @@ async function InsightsLoader({
   userEmail: string;
   businessName: string;
   currency: string;
+  demo: boolean;
   params: InsightsSearchParams;
   range: AnalyticsQuery | undefined;
 }) {
@@ -108,6 +112,7 @@ async function InsightsLoader({
       insights={insights}
       error={error}
       hasRange={Boolean(range?.dateFrom || range?.dateTo)}
+      demo={demo}
       onSignOut={signOutAction}
       rangeControl={
         <AnalyticsRangeControl from={range?.dateFrom} to={range?.dateTo} params={params} />

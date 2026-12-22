@@ -11,7 +11,9 @@
  * SAFETY
  * ------
  * This seed operates EXCLUSIVELY on the demo user/business, never on
- * production data. It resolves the demo identity by email and touches
+ * real users' data. Production runs require NODE_ENV=production and
+ * SEED_ALLOW=production and must be started manually by an operator.
+ * It resolves the demo identity by email and touches
  * only rows owned by that demo business (accounts, transactions,
  * category rules, imports). System categories (business_id IS NULL) are
  * only ensured, never deleted. Reset deletes the demo business's own
@@ -30,11 +32,12 @@ import { getPrismaClient } from "../src/lib/db/client";
 import { ensureSystemCategories } from "../src/lib/services/categories";
 import { transactionFingerprint } from "../src/lib/finance/engine";
 import {
-  DEMO_EMAIL,
+  demoEmailFromEnv,
   DEMO_PASSWORD_ENV,
   demoPasswordFromEnv,
   demoSeedAllowed,
 } from "../src/lib/security/demo-seed";
+import { expandDemoTransactions } from "../src/lib/security/demo-transactions";
 
 const DEMO_NAME = "Zooto Fashion Store";
 const DEMO_BUSINESS_NAME = "Zooto Fashion Store";
@@ -52,9 +55,9 @@ const DEMO_ACCOUNTS: { name: string; institution: string }[] = [
 ];
 
 /* ------------------------------------------------------------
- * Demo transactions (about 3 months, mirrors the blueprint §23
- * category list). amount is in major units (naira). type is one of
- * income | expense | transfer.
+ * Demo transaction templates (three months, repeated over a rolling
+ * six-month history plus the current month-to-date). Amount is in
+ * major units (naira). type is income | expense | transfer.
  * ------------------------------------------------------------ */
 interface SeedTransaction {
   date: string; // YYYY-MM-DD
@@ -65,11 +68,13 @@ interface SeedTransaction {
   reference?: string;
   account?: string;
   source?: string;
+  aiConfidence?: string;
 }
 
 const DEMO_TRANSACTIONS: SeedTransaction[] = [
   // ------- Revenue (Sales / Services) -------
   { date: "2026-06-03", description: "CUSTOMER PAYMENT - DRESS", amount: "45000.00", type: "income", category: "Sales", account: "Moniepoint Business" },
+  { date: "2026-06-03", description: "CUSTOMER PAYMENT - DRESS ORDER", amount: "45000.00", type: "income", category: "Sales", account: "Moniepoint Business" },
   { date: "2026-06-10", description: "INSTAGRAM SALES - WEEK 23", amount: "78000.00", type: "income", category: "Sales", account: "Opay Wallet" },
   { date: "2026-06-17", description: "WHATSAPP ORDER PAYMENT", amount: "32000.00", type: "income", category: "Sales", account: "Moniepoint Business" },
   { date: "2026-06-24", description: "CUSTOMER PAYMENT - ANKARA", amount: "56000.00", type: "income", category: "Sales", account: "GTBank Current" },
@@ -109,7 +114,7 @@ const DEMO_TRANSACTIONS: SeedTransaction[] = [
   { date: "2026-06-05", description: "BANK CHARGES", amount: "750.00", type: "expense", category: "Banking", account: "GTBank Current" },
   { date: "2026-07-05", description: "BANK CHARGES", amount: "800.00", type: "expense", category: "Banking", account: "GTBank Current" },
   { date: "2026-08-05", description: "BANK CHARGES", amount: "850.00", type: "expense", category: "Banking", account: "GTBank Current" },
-  { date: "2026-06-08", description: "STORE SNACKS - STAFF", amount: "4500.00", type: "expense", category: "Food", account: "Opay Wallet" },
+  { date: "2026-06-08", description: "STORE SNACKS - STAFF", amount: "4500.00", type: "expense", category: "Food", account: "Opay Wallet", aiConfidence: "0.3200" },
   { date: "2026-07-25", description: "EQUIPMENT - SEWING MACHINE", amount: "75000.00", type: "expense", category: "Equipment", account: "GTBank Current" },
   { date: "2026-08-03", description: "TAILORING SHOP - SUPPLIES", amount: "28000.00", type: "expense", category: "Other", account: "Opay Wallet" },
   // ------- Transfers (owner drawings / inter-account) -------
@@ -134,6 +139,7 @@ const DEMO_RULES: { pattern: string; category: string }[] = [
  * ------------------------------------------------------------ */
 async function main() {
   const reset = process.argv.includes("--reset");
+  const demoEmail = demoEmailFromEnv(process.env);
 
   const gate = demoSeedAllowed(process.env);
   if (!gate.allowed) {
@@ -158,39 +164,39 @@ async function main() {
 
   const { data: existing, error: lookupError } = await admin.auth.admin.listUsers();
   if (lookupError) throw new Error(`Unable to look up demo user: ${lookupError.message}`);
-  const demoAuthUser = existing?.users.find((u) => u.email === DEMO_EMAIL) ?? null;
+  const demoAuthUser = existing?.users.find((u) => u.email === demoEmail) ?? null;
 
   let demoUserId: string;
   if (demoAuthUser) {
     demoUserId = demoAuthUser.id;
   } else {
     // The password is never embedded in source: it is read from the
-    // environment at runtime and only ever used to create a fresh demo user in
-    // a development/test environment (gate enforced above).
+    // environment at runtime and only ever used after the environment-specific
+    // seed gate above has explicitly authorised this run.
     const demoPassword = demoPasswordFromEnv(process.env);
     if (!demoPassword) {
       throw new Error(
         `Creating the demo auth user requires the ${DEMO_PASSWORD_ENV} env var ` +
-          "(development-only value; see .env.example). The demo user already exists " +
+          "(see .env.example). The demo user already exists " +
           "for databases where it was seeded previously, so refresh runs do not need it.",
       );
     }
     const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email: DEMO_EMAIL,
+      email: demoEmail,
       password: demoPassword,
       email_confirm: true,
       user_metadata: { name: DEMO_NAME },
     });
     if (createError) throw new Error(`Unable to create demo user: ${createError.message}`);
     demoUserId = created.user.id;
-    console.log(`Created demo auth user ${DEMO_EMAIL}.`);
+    console.log(`Created demo auth user ${demoEmail}.`);
   }
 
   /* 2. Mirror the public.users profile row. */
   await prisma.user.upsert({
     where: { id: demoUserId },
-    update: { email: DEMO_EMAIL, name: DEMO_NAME },
-    create: { id: demoUserId, email: DEMO_EMAIL, name: DEMO_NAME },
+    update: { email: demoEmail, name: DEMO_NAME },
+    create: { id: demoUserId, email: demoEmail, name: DEMO_NAME },
   });
 
   /* 3. Resolve the demo business (create if absent). */
@@ -263,7 +269,7 @@ async function main() {
     })).map((t) => t.fingerprint).filter(Boolean) as string[],
   );
 
-  for (const txn of DEMO_TRANSACTIONS) {
+  for (const txn of expandDemoTransactions(DEMO_TRANSACTIONS, new Date())) {
     const categoryId =
       txn.type !== "transfer" && txn.category ? sys(txn.category, txn.type) : null;
     const accountId = txn.account ? accountByName.get(txn.account) : null;
@@ -287,6 +293,7 @@ async function main() {
         categoryId,
         source: txn.source ?? "bank",
         reference: txn.reference ?? null,
+        aiConfidence: txn.aiConfidence,
         fingerprint,
       },
     });
@@ -315,9 +322,9 @@ async function main() {
   const txCount = await prisma.transaction.count({ where: { businessId } });
   console.log("--------------------------------------------------");
   console.log(`Demo business : ${DEMO_BUSINESS_NAME}`);
-  console.log(`Sign-in email  : ${DEMO_EMAIL}`);
+  console.log(`Sign-in email  : ${demoEmail}`);
   console.log(
-    `Sign-in pass   : set via ${DEMO_PASSWORD_ENV} (development only; never printed)`,
+    `Sign-in pass   : set via ${DEMO_PASSWORD_ENV} (supplied at runtime; never printed)`,
   );
   console.log(`Transactions   : ${txCount} (${txCount === 0 ? "none" : "present"})`);
   console.log(`Reset          : run "npm run db:seed -- --reset" to refresh`);

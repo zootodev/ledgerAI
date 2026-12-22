@@ -1,5 +1,7 @@
 "use server";
 
+import { requireWritableAuthContext } from "@/lib/services/auth-context";
+
 import { revalidatePath } from "next/cache";
 import { parseAccountHolderNames } from "@/lib/business/account-holders";
 import {
@@ -21,6 +23,7 @@ export async function updateBusinessAction(
   _prev: SettingsActionState,
   formData: FormData,
 ): Promise<SettingsActionState> {
+  await requireWritableAuthContext();
   const input: UpdateBusinessInput = {
     name: String(formData.get("name") ?? ""),
     type: emptyToNull(String(formData.get("type") ?? "")),

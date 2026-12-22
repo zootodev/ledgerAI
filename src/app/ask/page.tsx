@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { isDemoSession } from "@/lib/auth/demo";
 import { ensureOnboarding } from "@/lib/services/auth";
 import { requireAuthContext } from "@/lib/services/auth-context";
 
@@ -14,6 +15,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AskPage() {
+  // Demo visitors never see Ask, and the route performs no writes for them.
+  if (await isDemoSession()) notFound();
+
   // Phase 5: the v1 Ask surface is no longer part of the product. Normal
   // auth protection runs first — unfinished profiles still bounce to
   // /onboarding and signed-out visitors to /login. When Ask is gated off

@@ -1,5 +1,7 @@
 "use server";
 
+import { requireWritableAuthContext } from "@/lib/services/auth-context";
+
 import { revalidatePath } from "next/cache";
 import {
   createAccount,
@@ -29,6 +31,7 @@ export async function createAccountAction(
   _prev: AccountActionState,
   formData: FormData,
 ): Promise<AccountActionState> {
+  await requireWritableAuthContext();
   try {
     await createAccount(readInput(formData));
     revalidatePath("/transactions");
@@ -43,6 +46,7 @@ export async function updateAccountAction(
   _prev: AccountActionState,
   formData: FormData,
 ): Promise<AccountActionState> {
+  await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   try {
     await updateAccount(id, readInput(formData));
@@ -55,6 +59,7 @@ export async function updateAccountAction(
 }
 
 export async function deleteAccountAction(formData: FormData): Promise<void> {
+  await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   await deleteAccount(id);
   revalidatePath("/transactions");

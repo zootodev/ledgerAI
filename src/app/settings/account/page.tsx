@@ -22,6 +22,8 @@ export default async function SettingsAccountPage() {
       userName={ctx.user.name ?? undefined}
       userEmail={ctx.user.email}
       businessName={ctx.business.name}
+      demo={ctx.isDemo}
+
       onSignOut={signOutAction}
     >
       <AccountSettings email={ctx.user.email} />
