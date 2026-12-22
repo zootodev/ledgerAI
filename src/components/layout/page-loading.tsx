@@ -6,8 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 export interface PageLoadingProps {
   /** Header title shown while the route's own shell loads. */
   title: string;
-  /** Preserve demo restrictions while the destination page is loading. */
-  demo?: boolean;
+  /** Verified session state, or null when it isn't available. */
+  demo: boolean | null;
   children: React.ReactNode;
 }
 
@@ -17,7 +17,7 @@ export interface PageLoadingProps {
  * shows a skeleton — matching the destination page's layout as closely as is
  * practical.
  */
-export function PageLoading({ title, demo = false, children }: PageLoadingProps) {
+export function PageLoading({ title, demo, children }: PageLoadingProps) {
   return (
     <AppShell header={{ title }} demo={demo}>
       <div className="mx-auto min-w-0 max-w-6xl space-y-6">

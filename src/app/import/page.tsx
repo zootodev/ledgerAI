@@ -33,7 +33,7 @@ export default async function ImportPage() {
     if (isNextControlFlowError(error)) throw error;
     if (error instanceof AuthorizationError) redirect("/login");
     reportHandledError("import.load.context", error);
-    return <ImportLoadError onSignOut={signOutAction} />;
+    return <ImportLoadError demo={null} onSignOut={signOutAction} />;
   }
   if (ctx.isDemo) redirect("/overview");
 
@@ -51,6 +51,7 @@ export default async function ImportPage() {
       <ImportLoadError
         userName={ctx.user.name ?? undefined}
         userEmail={ctx.user.email}
+        demo={ctx.isDemo}
         onSignOut={signOutAction}
       />
     );
@@ -66,6 +67,7 @@ export default async function ImportPage() {
       userName={ctx.user.name ?? undefined}
       userEmail={ctx.user.email}
       businessName={ctx.business.name}
+      demo={ctx.isDemo}
       onSignOut={signOutAction}
     />
   );

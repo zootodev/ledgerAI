@@ -66,7 +66,7 @@ export interface TransactionsViewProps {
   businessName: string;
   onSignOut?: () => void;
   /** Show the read-only demo banner. */
-  demo?: boolean;
+  demo?: boolean | null;
 }
 
 const typeTone: Record<string, "success" | "danger" | "default"> = {
@@ -116,7 +116,7 @@ export function TransactionsView({
   userEmail,
   businessName,
   onSignOut,
-  demo = false,
+  demo = null,
 }: TransactionsViewProps) {
   const router = useRouter();
   const pathname = usePathname();

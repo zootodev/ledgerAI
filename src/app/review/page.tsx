@@ -37,6 +37,7 @@ export default async function ReviewPage() {
       userName={ctx.user.name ?? undefined}
       userEmail={ctx.user.email}
       businessName={ctx.business.name}
+      demo={ctx.isDemo}
       onSignOut={signOutAction}
     />
   );

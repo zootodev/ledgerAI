@@ -23,7 +23,7 @@ export interface InsightsShellProps {
   hasRange?: boolean;
   onSignOut?: () => void;
   /** Show the read-only demo banner. */
-  demo?: boolean;
+  demo?: boolean | null;
   /** Client date-range control shown above the insights list. */
   rangeControl?: React.ReactNode;
   /** Optional override for the body area (e.g. a Suspense skeleton). */
@@ -40,7 +40,7 @@ export function InsightsShell({
   error,
   hasRange = false,
   onSignOut,
-  demo = false,
+  demo = null,
   rangeControl,
   children,
 }: InsightsShellProps) {

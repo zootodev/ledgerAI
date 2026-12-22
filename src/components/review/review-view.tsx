@@ -38,6 +38,7 @@ export interface ReviewViewProps {
   userName?: string;
   userEmail: string;
   businessName?: string;
+  demo: boolean | null;
   onSignOut: () => void | Promise<void>;
 }
 
@@ -56,6 +57,7 @@ export function ReviewView({
   userName,
   userEmail,
   onSignOut,
+  demo,
 }: ReviewViewProps) {
   const router = useRouter();
   const { success, error: showError } = useToast();
@@ -273,6 +275,7 @@ export function ReviewView({
     return (
       <AppShell
         onSignOut={onSignOut}
+        demo={demo}
         header={{ title: "Review", user: userName ? { name: userName, email: userEmail } : null }}
       >
         <Card className="mx-auto max-w-2xl p-6 text-center">
@@ -292,6 +295,7 @@ export function ReviewView({
   return (
     <AppShell
       onSignOut={onSignOut}
+      demo={demo}
       header={{ title: "Quick review", user: userName ? { name: userName, email: userEmail } : null }}
     >
       <div className="mx-auto max-w-4xl space-y-5">

@@ -103,6 +103,7 @@ export function DesignShowcase() {
 
   return (
     <AppShell
+      demo={false}
       header={{
         title: "Design System",
         user: { name: "Ngozi A.", email: "ngozi@example.com" },

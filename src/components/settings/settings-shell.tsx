@@ -19,7 +19,7 @@ export interface SettingsShellProps {
   businessName: string;
   onSignOut?: () => void;
   /** Show the read-only demo banner. */
-  demo?: boolean;
+  demo?: boolean | null;
   children: React.ReactNode;
 }
 
@@ -28,7 +28,7 @@ export function SettingsShell({
   userName,
   userEmail,
   onSignOut,
-  demo = false,
+  demo = null,
   children,
 }: SettingsShellProps) {
   const router = useRouter();

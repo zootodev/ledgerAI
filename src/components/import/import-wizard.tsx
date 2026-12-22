@@ -101,6 +101,7 @@ export interface ImportWizardProps {
   userName?: string;
   userEmail: string;
   businessName: string;
+  demo: boolean;
   onSignOut?: () => void;
 }
 
@@ -150,6 +151,7 @@ export function ImportWizard({
   userName,
   userEmail,
   businessName,
+  demo,
   onSignOut,
 }: ImportWizardProps) {
   const router = useRouter();
@@ -657,6 +659,7 @@ export function ImportWizard({
   return (
     <AppShell
       onSignOut={onSignOut}
+      demo={demo}
       header={{
         title: "Import",
         user: userName ? { name: userName, email: userEmail } : null,

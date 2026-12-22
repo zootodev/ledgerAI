@@ -15,8 +15,8 @@ export interface AppShellProps extends React.HTMLAttributes<HTMLDivElement> {
   header?: Omit<HeaderProps, "onMenuToggle" | "onSignOut">;
   /** Called when the user picks "Sign out" from the user menu. */
   onSignOut?: () => void;
-  /** Show the read-only demo banner and account CTA. */
-  demo?: boolean;
+  /** Verified demo status; null hides restricted navigation until known. */
+  demo?: boolean | null;
   children: React.ReactNode;
 }
 
@@ -24,7 +24,7 @@ export interface AppShellProps extends React.HTMLAttributes<HTMLDivElement> {
 export function AppShell({
   header,
   onSignOut,
-  demo = false,
+  demo = null,
   children,
   className,
 }: AppShellProps) {

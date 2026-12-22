@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils/cn";
 
 export interface SidebarProps extends React.HTMLAttributes<HTMLElement> {
   onNavigate?: () => void;
-  demo?: boolean;
+  /** Null means the verified session is not available yet. */
+  demo?: boolean | null;
 }
 
 function SidebarNavLink({
@@ -56,13 +57,13 @@ function SidebarNavLink({
   );
 }
 
-export function Sidebar({ onNavigate, demo = false, className }: SidebarProps) {
+export function Sidebar({ onNavigate, demo = null, className }: SidebarProps) {
   const pathname = usePathname();
 
   return (
     <nav aria-label="Main" className={cn("flex h-full flex-col gap-5 px-3 py-5", className)}>
       {NAV_SECTIONS.map((section) => {
-        const items = demo
+        const items = demo !== false
           ? section.items.filter(
               (item) => item.href !== "/import" && !item.href.startsWith("/ask"),
             )

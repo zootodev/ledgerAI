@@ -43,6 +43,12 @@ export async function isDemoSession(): Promise<boolean> {
   return isDemoUser(user);
 }
 
+/** Return the verified demo status for navigation; unknown sessions fail closed. */
+export async function getDemoNavigationState(): Promise<boolean | null> {
+  const user = await getCurrentUser();
+  return user ? isDemoUser(user) : null;
+}
+
 /**
  * Refuse demo sessions. Use in mutating server actions/routes that don't go
  * through requireWritableAuthContext(). Authorization is identity-based.

@@ -13,7 +13,7 @@ import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/constants";
 
 function render() {
   return renderToStaticMarkup(
-    <AppShell header={{ title: "Overview", user: { name: "Ada", email: "ada@example.com" } }}>
+    <AppShell demo={false} header={{ title: "Overview", user: { name: "Ada", email: "ada@example.com" } }}>
       <p>Page content</p>
     </AppShell>,
   );

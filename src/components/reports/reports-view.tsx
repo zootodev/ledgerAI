@@ -23,7 +23,7 @@ export interface ReportsViewProps {
   actions?: React.ReactNode;
   onSignOut?: () => void;
   /** Show the read-only demo banner. */
-  demo?: boolean;
+  demo?: boolean | null;
 }
 
 /**
@@ -43,7 +43,7 @@ export function ReportsView({
   sections,
   actions,
   onSignOut,
-  demo = false,
+  demo = null,
 }: ReportsViewProps) {
   return (
     <AppShell

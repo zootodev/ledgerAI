@@ -1,12 +1,9 @@
-import { getCurrentUser } from "@/lib/auth/server";
-import { isDemoUser } from "@/lib/auth/demo";
+import { getDemoNavigationState } from "@/lib/auth/demo";
 import { ChartSkeletons, KpiSkeletons, PageLoading } from "@/components/layout/page-loading";
 
 export default async function OverviewLoading() {
-  const user = await getCurrentUser();
-
   return (
-    <PageLoading title="Overview" demo={isDemoUser(user)}>
+    <PageLoading title="Overview" demo={await getDemoNavigationState()}>
       <KpiSkeletons />
       <ChartSkeletons />
     </PageLoading>
