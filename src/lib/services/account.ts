@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth/server";
+import { LEGAL_CONTACT_EMAIL } from "@/lib/legal/constants";
 import { getSupabaseAdmin } from "@/lib/auth/supabase-admin";
 import { getPrismaClient } from "@/lib/db/client";
 import { signOut } from "@/lib/services/auth";
@@ -256,7 +257,10 @@ export async function deleteUserAccount(
         error: error.message,
       });
       await signOut();
-      return { ok: false, error: "Your data was removed, but the sign-in account could not be deleted. Please contact support." };
+      return {
+        ok: false,
+        error: `Your data was removed, but the sign-in account could not be deleted. Email ${LEGAL_CONTACT_EMAIL} from your account's email address.`,
+      };
     }
   } else {
     console.error("[auth] delete-account: SUPABASE_SERVICE_ROLE_KEY missing; auth user not deleted");

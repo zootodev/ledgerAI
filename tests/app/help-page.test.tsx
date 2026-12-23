@@ -90,9 +90,14 @@ describe("Help page", () => {
     );
 
     // Explicitly omitted or avoided copy.
+    expect(copy).toContain("What if I lose my authenticator?");
+    expect(copy).toContain(
+      `LedgerAI doesn't issue recovery codes. Email ${LEGAL_CONTACT_EMAIL} from your account's email address and we can remove two-factor authentication so you can set it up again.`,
+    );
+    expect(copy).not.toContain("Keep your recovery codes");
+    expect(copy.toLowerCase()).not.toContain("contact support");
     expect(copy).not.toContain("30 minutes");
     expect(copy).not.toContain("30-minute");
-    expect(copy).not.toContain("recovery code");
     expect(copy).not.toMatch(/\b29\b/);
     for (const bank of ["Zenith", "UBA", "First Bank", "PalmPay"]) {
       expect(copy).not.toContain(bank);
@@ -127,10 +132,13 @@ describe("Help page", () => {
       "Sign out of all devices",
       "Delete my account",
       "two-factor authentication",
+      "What if I lose my authenticator?",
       "Ask",
     ]) {
       expect(copy).not.toContain(blocked);
     }
+    expect(copy.toLowerCase()).not.toContain("recovery code");
+    expect(copy.toLowerCase()).not.toContain("contact support");
   });
 
   it("is a public, non-protected route", () => {

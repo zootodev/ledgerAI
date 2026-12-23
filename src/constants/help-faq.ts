@@ -208,6 +208,12 @@ const SECURITY: HelpFaqGroup = {
       // src/lib/services/mfa.ts:62-165; src/lib/auth/mfa.ts:30-46; src/proxy.ts:270-303
     },
     {
+      question: "What if I lose my authenticator?",
+      answer: `LedgerAI doesn't issue recovery codes. Email ${LEGAL_CONTACT_EMAIL} from your account's email address and we can remove two-factor authentication so you can set it up again.`,
+      // src/lib/services/mfa.ts (no recovery-code issuance);
+      // src/lib/legal/constants.ts:13-14; src/components/auth/mfa-challenge-form.tsx
+    },
+    {
       question: "What are the password requirements?",
       answer:
         "10–128 characters, with common/guessable passwords and repeated or sequential patterns rejected.",

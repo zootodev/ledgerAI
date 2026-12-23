@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
+import { LEGAL_CONTACT_EMAIL } from "@/lib/legal/constants";
 import {
   verifyMfaAction,
   signOutAction,
@@ -26,7 +27,8 @@ export interface MfaChallengeFormProps {
  * handler as the button (Enter in the code field triggers it), and the button
  * is disabled while the request is in flight so a code can't be double-spent.
  * A sign-out escape is always available for a user who has lost their device;
- * there is no self-serve recovery-code flow yet, so that path points at support.
+ * there is no self-serve recovery-code flow yet, so that path points at the
+ * contact email.
  */
 export function MfaChallengeForm({ next, email }: MfaChallengeFormProps) {
   const [state, formAction, pending] = useActionState(verifyMfaAction, initialState);
@@ -81,7 +83,14 @@ export function MfaChallengeForm({ next, email }: MfaChallengeFormProps) {
       </form>
 
       <p className="mt-4 text-center text-xs text-muted">
-        Lost your authenticator? Contact support
+        Lost your authenticator? Email{" "}
+        <a
+          href={`mailto:${LEGAL_CONTACT_EMAIL}`}
+          className="font-medium text-brand underline underline-offset-4"
+        >
+          {LEGAL_CONTACT_EMAIL}
+        </a>{" "}
+        from your account&apos;s email address.
       </p>
     </div>
   );

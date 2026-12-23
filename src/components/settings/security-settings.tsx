@@ -85,7 +85,7 @@ export function SecuritySettings({ mfaEnabled, factorName }: SecuritySettingsPro
                 {factorName
                   ? `You sign in with "${factorName}".`
                   : "You sign in with your authenticator app."}{" "}
-                Keep your recovery codes and device safe.
+                LedgerAI doesn&apos;t issue recovery codes, so turn on backup in your authenticator app before you rely on it.
               </Alert>
 
               <form action={disableAction} className="space-y-3">

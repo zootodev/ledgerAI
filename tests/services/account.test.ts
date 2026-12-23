@@ -19,6 +19,7 @@ import {
   exportAccountData,
   exportToCsv,
 } from "@/lib/services/account";
+import { LEGAL_CONTACT_EMAIL } from "@/lib/legal/constants";
 
 const USER = { id: "u-1", email: "owner@example.com", name: "Ada" };
 
@@ -272,6 +273,10 @@ describe("deleteUserAccount", () => {
     const result = await deleteUserAccount("DELETE");
 
     expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain(LEGAL_CONTACT_EMAIL);
+      expect(result.error.toLowerCase()).not.toContain("contact support");
+    }
     expect(mocks.signOut).toHaveBeenCalled();
     errorSpy.mockRestore();
   });
