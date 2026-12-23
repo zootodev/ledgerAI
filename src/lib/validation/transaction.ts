@@ -102,6 +102,7 @@ export const transactionListQuerySchema = z.object({
   type: z.enum(TRANSACTION_TYPES).optional(),
   accountId: z.uuid().optional(),
   categoryId: z.uuid().optional(),
+  importId: z.uuid().optional(),
   dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** "1" restricts to non-transfer transactions with no category. */

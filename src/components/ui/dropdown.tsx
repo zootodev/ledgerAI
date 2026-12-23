@@ -73,11 +73,19 @@ export function DropdownLink({
 }
 
 export interface DropdownProps {
-  trigger: React.ReactNode;
+  trigger:
+    | React.ReactNode
+    | ((props: DropdownTriggerRenderProps) => React.ReactNode);
   children: React.ReactNode;
   align?: "start" | "end";
   className?: string;
   menuClassName?: string;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export interface DropdownTriggerRenderProps {
+  open: boolean;
+  menuId: string;
 }
 
 /** Lightweight dropdown menu. Trigger should render a button or clickable element. */
@@ -87,22 +95,35 @@ export function Dropdown({
   align = "end",
   className,
   menuClassName,
+  onOpenChange,
 }: DropdownProps) {
   const [open, setOpen] = React.useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = React.useId();
+
+  const setOpenState = React.useCallback(
+    (nextOpen: boolean) => {
+      setOpen(nextOpen);
+      onOpenChange?.(nextOpen);
+    },
+    [onOpenChange],
+  );
 
   useEffect(() => {
     if (!open) return;
 
     const handleClickOutside = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
+        setOpenState(false);
       }
     };
 
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpenState(false);
+        rootRef.current?.querySelector("button")?.focus();
+      }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -111,14 +132,20 @@ export function Dropdown({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKey);
     };
-  }, [open]);
+  }, [open, setOpenState]);
+
+  const renderedTrigger =
+    typeof trigger === "function"
+      ? trigger({ open, menuId })
+      : trigger;
 
   return (
     <div ref={rootRef} className={cn("relative inline-block", className)}>
-      <div onClick={() => setOpen((o) => !o)}>{trigger}</div>
+      <div onClick={() => setOpenState(!open)}>{renderedTrigger}</div>
       {open && (
         <div
           ref={menuRef}
+          id={menuId}
           role="menu"
           className={cn(
             "absolute z-30 mt-1 min-w-44 rounded-card border border-border bg-surface p-1.5 shadow-popover",

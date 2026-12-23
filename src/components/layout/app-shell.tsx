@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils/cn";
 
 export interface AppShellProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Header props (title, user, actions) passed to the top bar. */
-  header?: Omit<HeaderProps, "onMenuToggle" | "onSignOut">;
+  header?: Omit<HeaderProps, "onMenuToggle" | "onSignOut" | "demo">;
   /** Called when the user picks "Sign out" from the user menu. */
   onSignOut?: () => void;
   /** Verified demo status; null hides restricted navigation until known. */
@@ -51,6 +51,7 @@ export function AppShell({
         {demo && <DemoBanner />}
         <Header
           {...header}
+          demo={demo}
           onSignOut={onSignOut}
           title={
             <span className="flex items-center gap-2">

@@ -37,6 +37,13 @@ describe("AppShell legal footer (item 6)", () => {
     expect(html).toContain(">Help</a>");
   });
 
+  it("passes the verified demo status to the notification bell on the first render", () => {
+    const html = render(true);
+
+    expect(html).toContain('aria-label="Notifications, 0 unread"');
+    expect(html).not.toContain('href="/import"');
+  });
+
   it("renders the footer exactly once per page", () => {
     const html = render();
 

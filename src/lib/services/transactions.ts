@@ -52,6 +52,7 @@ export interface ListTransactionsParams {
   type?: "income" | "expense" | "transfer";
   accountId?: string;
   categoryId?: string;
+  importId?: string;
   dateFrom?: string;
   dateTo?: string;
   /** "1" restricts to non-transfer transactions with no category. */
@@ -127,6 +128,7 @@ export async function listTransactions(
     ...(query.type ? { type: query.type } : {}),
     ...(query.accountId ? { accountId: query.accountId } : {}),
     ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+    ...(query.importId ? { importId: query.importId } : {}),
     // Review filters surfaced from the Overview. Transfers never carry a
     // category, so "uncategorized" is scoped to income/expense only.
     ...(query.uncategorized

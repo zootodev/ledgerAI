@@ -4,6 +4,7 @@ import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownItem, DropdownLink } from "@/components/ui/dropdown";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { HELP_PATH, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/constants";
 import { purgeImportCaches, localStore, sessionStore } from "@/lib/import/draft";
 import { cn } from "@/lib/utils/cn";
@@ -21,9 +22,18 @@ export interface HeaderProps
   actions?: React.ReactNode;
   /** Called when the user picks "Sign out" from the user menu. */
   onSignOut?: () => void;
+  /** Verified session demo status supplied by the server app shell. */
+  demo?: boolean | null;
 }
 
-export function Header({ title, user, actions, onSignOut, className }: HeaderProps) {
+export function Header({
+  title,
+  user,
+  actions,
+  onSignOut,
+  demo = null,
+  className,
+}: HeaderProps) {
   // Phase 5: signing out drops every import cache this browser holds, so a
   // later visitor (or another account) never resumes the previous tenant's
   // unfinished review.
@@ -44,6 +54,13 @@ export function Header({ title, user, actions, onSignOut, className }: HeaderPro
 
       <div className="flex items-center gap-1.5">
         {actions}
+
+        {user && typeof demo === "boolean" && (
+          <NotificationBell
+            cacheKey={user.email ?? user.name}
+            demo={demo}
+          />
+        )}
 
         {user && (
           <Dropdown

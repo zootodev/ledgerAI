@@ -171,6 +171,7 @@ export function TransactionsView({
       (!lockedType && params.type) ||
       params.accountId ||
       params.categoryId ||
+      params.importId ||
       params.dateFrom ||
       params.dateTo ||
       params.uncategorized ||
@@ -791,6 +792,7 @@ export function TransactionsView({
                       type: undefined,
                       accountId: undefined,
                       categoryId: undefined,
+                      importId: undefined,
                       dateFrom: undefined,
                       dateTo: undefined,
                       uncategorized: undefined,
@@ -850,6 +852,7 @@ export function TransactionsView({
                           type: undefined,
                           accountId: undefined,
                           categoryId: undefined,
+                          importId: undefined,
                           dateFrom: undefined,
                           dateTo: undefined,
                           uncategorized: undefined,

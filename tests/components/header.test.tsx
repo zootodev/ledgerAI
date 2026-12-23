@@ -56,6 +56,19 @@ describe("Header render", () => {
     expect(html).toContain("AL");
   });
 
+  it("renders the notification bell with accessible initial state for a verified session", () => {
+    const html = renderToStaticMarkup(
+      createElement(Header, {
+        user: { name: "Ada Lovelace", email: "ada@example.com" },
+        demo: false,
+      }),
+    );
+
+    expect(html).toContain('aria-label="Notifications, 0 unread"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-controls="');
+  });
+
   it("renders a menu destination as a real anchor, not a button", () => {
     const html = renderToStaticMarkup(
       createElement(DropdownLink, { href: "/privacy" }, "Privacy"),
