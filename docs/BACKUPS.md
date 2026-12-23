@@ -163,102 +163,168 @@ thirteen available at any time.
 
 ---
 
-## 5. Restore
+## 5. Restore drill
 
-> ### Read this first
->
-> - **Never restore straight over production.** `--clean` drops objects as it
->   goes. Restore into a **new Supabase project** or a Supabase **branch**, verify
->   the data, and only then decide how to move it across.
-> - Supabase manages the `auth` schema itself. Restoring it over an existing
->   project will produce permission errors on objects the platform owns — that is
->   expected. See the notes below.
-> - Work from a copy of the plaintext dump so you can retry, and delete it when
->   you are finished.
+> **This is a test-only drill. Never connect to or restore into production.**
+> Use only the throwaway local Postgres 17 container below. Do not point these
+> commands at `DATABASE_URL`, `DIRECT_URL`, or a Supabase project.
 
-### Restore steps
+### Why the database needs preparation
 
-```bash
-# 0. Download the artifact (see §4) and confirm the .age file's SHA-256 against
-#    the value in the workflow run summary. (GitHub's own artifact digest, shown
-#    on the run page, covers the downloaded zip, so it is a different value.)
+The archive contains both the `auth` and `public` schemas. Public objects can
+depend on Supabase-only schemas, extensions, and roles. A vanilla Postgres 17
+container does not include those Supabase objects, so `pg_restore` can fail
+with errors such as `schema "..." does not exist`. The drill creates empty
+schema and role stubs and installs the required extensions before restoring.
+These stubs are only for a disposable local drill, not for rebuilding a
+Supabase project's managed schemas.
 
-# 1. Decrypt. Needs the offline private key.
-age -d -i ledgerai-backup.key -o ledgerai.dump ledgerai-YYYY-MM-DD.dump.age
+### Windows and PowerShell
 
-# 2. Inspect before you touch a database: list the archive contents, and read
-#    the plaintext schema reference if you kept it.
-pg_restore --list ledgerai.dump | less
+PowerShell can strip double quotes from inline SQL (for example, around
+`"uuid-ossp"`). Always write SQL to a file using a single-quoted here-string
+(`@' ... '@`), copy it into the container, and run `psql` and `pg_restore`
+inside the container with `docker exec`. This also keeps the restore target
+unambiguously local.
 
-# 3. Restore into the target (NEW project or branch — never production).
-pg_restore --no-owner --clean --if-exists -d "$TARGET_DATABASE_URL" ledgerai.dump
+### Drill procedure
 
-# 4. Delete the plaintext when done.
-rm -f ledgerai.dump
-```
+Run these commands from a dedicated temporary directory outside the repository,
+such as `C:\Users\<user>\ledgerai-restore-drill`.
+Run the cleanup step even if an earlier step fails; never leave plaintext dump,
+SQL, or log files behind.
 
-`--clean --if-exists` makes the restore repeatable; `--no-owner` avoids
-referring to roles that do not exist in the target project. Add
-`--exit-on-error` if you would rather stop at the first problem, or `--verbose`
-to see exactly what is happening.
+1. Find the newest successful backup run and download its artifact:
 
-### Restoring the application data (`public`)
+   ```powershell
+   gh run list --workflow=db-backup.yml --limit 20
+   gh run download <run-id> -n db-backup-YYYY-MM-DD -D .
+   Get-FileHash .\ledgerai-YYYY-MM-DD.dump.age -Algorithm SHA256
+   ```
 
-The `public` schema is the application: tables, constraints, indexes, **RLS
-policies**, functions, and triggers. This is the restore that matters for
-LedgerAI data, and it applies cleanly to a fresh project that already has the
-required extensions available:
+   Compare the file hash with the job summary line **"SHA-256 of the .age
+   file"**. Do not compare it with GitHub's artifact digest, which covers the
+   downloaded ZIP, or `AGE_SHA256` in the workflow logs, which is the checksum
+   of the `age` tool archive.
 
-```bash
-pg_restore --no-owner --clean --if-exists --schema=public \
-  -d "$TARGET_DATABASE_URL" ledgerai.dump
-```
+2. Decrypt the artifact using the offline private key. Replace `<key path>`
+   with the full path to `ledgerai-backup.key`:
 
-Afterwards, confirm RLS is active on the expected tables (see
-`SUPABASE_RLS.md`) — the policies come back with the dump, but "RLS enabled" is
-a table property that a restore applies as ordinary DDL, so it is worth a quick
-check.
+   ```powershell
+   age -d -i "<key path>" -o ledgerai.dump .\ledgerai-YYYY-MM-DD.dump.age
+   ```
 
-### Restoring auth (`auth`)
+3. Start the throwaway container and wait until it accepts connections:
 
-`auth.users` and `auth.identities` are in the dump, but on a fresh Supabase
-project the `auth` schema is owned and managed by the platform. Expect errors
-like `must be owner of table users` for objects the platform controls.
+   ```powershell
+   docker run --name ledgerai-drill -e POSTGRES_PASSWORD=drill -p 55432:5432 -d postgres:17
 
-Practical options:
+   $ready = $false
+   for ($i = 0; $i -lt 60; $i++) {
+     docker exec ledgerai-drill pg_isready -U postgres
+     if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+     Start-Sleep -Seconds 2
+   }
+   if (-not $ready) { throw "Local Postgres did not become ready." }
+   ```
 
-- **Users only** (usually what you want):
-  ```bash
-  pg_restore --no-owner --data-only --table=auth.users \
-    -d "$TARGET_DATABASE_URL" ledgerai.dump
-  ```
-  Users will need to reset their passwords, or you can invite them again.
-- **Leave auth to Supabase** and let people sign up / reset as normal.
+4. Create `prepare.sql`. The role stubs are `NOLOGIN`; they are not usable
+   credentials:
 
-Do not try to recreate Supabase's own `auth` objects by hand.
+   ```powershell
+   @'
+   CREATE SCHEMA IF NOT EXISTS auth;
+   CREATE SCHEMA IF NOT EXISTS extensions;
+   CREATE SCHEMA IF NOT EXISTS storage;
+   CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
+   CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+   DO $$ BEGIN
+     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
+     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='supabase_auth_admin') THEN CREATE ROLE supabase_auth_admin NOLOGIN; END IF;
+   END $$;
+   '@ | Set-Content -Encoding ascii prepare.sql
 
-### What is *not* in the dump
+   docker cp .\prepare.sql ledgerai-drill:/tmp/prepare.sql
+   docker cp .\ledgerai.dump ledgerai-drill:/tmp/ledgerai.dump
+   docker exec ledgerai-drill psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/prepare.sql
+   ```
 
-- **Database roles and logins.** `pg_dump` never dumps cluster-level roles
-  (that is `pg_dumpall`), and `--no-owner --no-privileges` strips ownership and
-  ACL statements.
-- **Supabase Storage objects** (uploaded receipt images and similar files).
-  These live in object storage, not in Postgres.
-- **Project configuration** — auth providers, SMTP, redirect URLs, API keys,
-  database passwords. These are platform settings, not database contents.
-- **Schemas other than `public` and `auth`** (including extension schemas such
-  as `cron`/`extensions`, and Supabase's internal `storage`/`realtime` tables).
+5. Restore `auth` first, then `public`. Each command saves its stderr to a
+   separate log inside the container; display and review both logs:
 
-A restored project therefore needs its platform settings re-applied — the
-checklist in `HANDOFF.md` and the environment variables in `.env.example` cover
-the application's own configuration.
+   ```powershell
+   docker exec ledgerai-drill sh -c 'pg_restore -U postgres -d postgres --no-owner --no-privileges --schema=auth /tmp/ledgerai.dump 2>/tmp/auth.log'
+   docker exec ledgerai-drill sh -c 'pg_restore -U postgres -d postgres --no-owner --no-privileges --schema=public /tmp/ledgerai.dump 2>/tmp/public.log'
+   docker exec ledgerai-drill cat /tmp/auth.log
+   docker exec ledgerai-drill cat /tmp/public.log
+   ```
 
-### Verify the restore
+   Review every error line. Errors about grants or ownership can be expected
+   for Supabase-managed objects; investigate other errors before treating the
+   drill as successful.
 
-1. `select count(*)` on the main tables and compare against what you expect.
-2. Sign in, open `/overview`, and confirm the numbers match.
-3. Open a report and an account, and spot-check a few transactions.
-4. Confirm a second user cannot see the first user's data (RLS).
+6. Verify the restored copy as `postgres`. This script prints a row count for
+   every public table, transaction counts by business name, the total, and the
+   newest transaction date:
+
+   ```powershell
+   @'
+   \set ON_ERROR_STOP on
+   \pset format unaligned
+   \pset tuples_only on
+   SELECT format('SELECT %L || %L || count(*)::text FROM public.%I;', 'TABLE_COUNT|', tablename || '|', tablename)
+   FROM pg_tables WHERE schemaname='public' ORDER BY tablename
+   \gexec
+   SELECT 'TRANSACTIONS_BY_BUSINESS|' || b.name || '|' || count(t.id)::text
+   FROM public.businesses b LEFT JOIN public.transactions t ON t.business_id=b.id
+   GROUP BY b.name ORDER BY b.name;
+   SELECT 'TRANSACTION_TOTAL|' || count(*)::text FROM public.transactions;
+   SELECT 'NEWEST_TRANSACTION_DATE|' || COALESCE(max(date)::text, 'NULL') FROM public.transactions;
+   '@ | Set-Content -Encoding ascii verify.sql
+
+   docker cp .\verify.sql ledgerai-drill:/tmp/verify.sql
+   docker exec ledgerai-drill psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/verify.sql
+   ```
+
+   Compare the counts with the known production baseline and the expected demo
+   business data if that seed had been applied before the backup run.
+
+7. Remove all plaintext files and the throwaway container. Keep the encrypted
+   `.age` file:
+
+   ```powershell
+   Get-ChildItem -File -Recurse |
+     Where-Object { $_.Extension -in '.dump', '.sql', '.log' } |
+     Remove-Item -Force
+   docker rm -f ledgerai-drill
+   ```
+
+   The in-container dump and restore logs are removed with the container. Check
+   that no plaintext `.dump`, `.sql`, or `.log` files remain in the temporary
+   directory.
+
+### Managed Supabase recovery notes
+
+This local drill uses an empty `auth` schema. Do not restore Supabase-managed
+`auth` objects over an existing Supabase project. For a real recovery, restore
+into a new project or branch and let Supabase manage its own auth schema.
+`auth.users` and `auth.identities` may be restored as data only when appropriate;
+users will need to reset their passwords or be invited again.
+
+The dump does not contain database roles/logins, Supabase Storage objects, or
+project configuration such as auth providers, SMTP, redirect URLs, and API
+keys. Schemas other than `public` and `auth` are not included. Reapply the
+project settings separately. For the application data, confirm RLS is active
+on the expected tables (see `SUPABASE_RLS.md`).
+
+### Drill log
+
+- **2026-12-22 — run 51073516925:** `.age` SHA-256 matched the job summary;
+  local restore completed with zero errors. `ZootoDev` had 802 transactions,
+  matching production. The demo business was absent because this backup ran
+  before the demo seed.
 
 ---
 
