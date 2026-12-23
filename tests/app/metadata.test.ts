@@ -127,7 +127,7 @@ describe("robots.txt", () => {
   const disallow = asList(rule.disallow);
 
   it("allows only the public marketing pages", () => {
-    expect(allow).toEqual(expect.arrayContaining(["/", "/privacy", "/terms"]));
+    expect(allow).toEqual(expect.arrayContaining(["/", "/privacy", "/terms", "/help"]));
   });
 
   it("disallows the authenticated app, auth machinery and hidden surfaces", () => {
@@ -155,7 +155,7 @@ describe("robots.txt", () => {
 describe("sitemap.xml", () => {
   it("lists only the public, indexable pages", () => {
     const paths = sitemap().map((entry) => new URL(entry.url).pathname);
-    expect(paths).toEqual(["/", "/privacy", "/terms"]);
+    expect(paths).toEqual(["/", "/privacy", "/terms", "/help"]);
   });
 
   it("uses absolute URLs and stamps the legal pages with their versions", () => {

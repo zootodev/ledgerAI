@@ -39,7 +39,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: ["/", "/privacy", "/terms"],
+      allow: ["/", "/privacy", "/terms", "/help"],
       disallow: DISALLOW,
     },
     sitemap: new URL("/sitemap.xml", base).toString(),

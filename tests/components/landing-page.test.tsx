@@ -97,7 +97,9 @@ describe("landing page", () => {
     expect(html).toContain("another business cannot open them");
   });
 
-  it("links privacy and terms from the footer", () => {
+  it("links Help, privacy and terms from the footer, and Help from the header nav", () => {
+    expect(headerOf(html)).toContain('href="/help"');
+    expect(html).toContain('href="/help"');
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('href="/terms"');
   });

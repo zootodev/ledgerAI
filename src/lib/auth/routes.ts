@@ -27,6 +27,7 @@ export const PUBLIC_PATHS = new Set([
   "/design",
   "/privacy",
   "/terms",
+  "/help",
   "/auth/callback",
   "/auth/confirm",
   "/auth/demo",

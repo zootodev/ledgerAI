@@ -4,9 +4,9 @@ import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal/constants";
 
 /**
  * `/sitemap.xml`. Lists only the genuinely public, indexable pages - the
- * marketing landing page plus the legal documents. The authenticated app and
- * the hidden Ask surfaces are intentionally absent (and disallowed in
- * `robots.ts`).
+ * marketing landing page, the Help/FAQ page and the legal documents. The
+ * authenticated app and the hidden Ask surfaces are intentionally absent (and
+ * disallowed in `robots.ts`).
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = siteUrl();
@@ -28,6 +28,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: abs("/terms"),
       lastModified: TERMS_VERSION,
       changeFrequency: "yearly",
+      priority: 0.3,
+    },
+    {
+      url: abs("/help"),
+      changeFrequency: "monthly",
       priority: 0.3,
     },
   ];

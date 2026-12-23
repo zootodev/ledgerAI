@@ -9,24 +9,32 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { AppShell } from "@/components/layout/app-shell";
-import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/constants";
+import { HELP_PATH, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/constants";
 
-function render() {
+function render(demo = false) {
   return renderToStaticMarkup(
-    <AppShell demo={false} header={{ title: "Overview", user: { name: "Ada", email: "ada@example.com" } }}>
+    <AppShell demo={demo} header={{ title: "Overview", user: { name: "Ada", email: "ada@example.com" } }}>
       <p>Page content</p>
     </AppShell>,
   );
 }
 
 describe("AppShell legal footer (item 6)", () => {
-  it("links the privacy notice and terms from every app page", () => {
+  it("links Help, the privacy notice and terms from every app page", () => {
     const html = render();
 
+    expect(html).toContain(`href="${HELP_PATH}"`);
+    expect(html).toContain(">Help</a>");
     expect(html).toContain(`href="${PRIVACY_PATH}"`);
     expect(html).toContain(">Privacy</a>");
     expect(html).toContain(`href="${TERMS_PATH}"`);
     expect(html).toContain(">Terms</a>");
+  });
+
+  it("keeps the Help link reachable in demo mode", () => {
+    const html = render(true);
+    expect(html).toContain(`href="${HELP_PATH}"`);
+    expect(html).toContain(">Help</a>");
   });
 
   it("renders the footer exactly once per page", () => {

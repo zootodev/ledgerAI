@@ -101,6 +101,11 @@ describe("terms page", () => {
   it("offers a contact route", () => {
     expect(html).toContain(CONTACT);
   });
+
+  it("links the Help page from the shared public footer", () => {
+    expect(html).toContain('href="/help"');
+    expect(html).toContain(">Help</a>");
+  });
 });
 
 describe("legal documents share one version source", () => {

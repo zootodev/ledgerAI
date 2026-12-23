@@ -115,6 +115,7 @@ describe("isPublicPath", () => {
     "/design",
     "/privacy",
     "/terms",
+    "/help",
     "/auth/callback",
     "/auth/confirm",
     "/forgot-password",
@@ -168,7 +169,7 @@ describe("isProtectedPath", () => {
     expect(isProtectedPath(path)).toBe(true);
   });
 
-  it.each(["/design-editor", "/nonexistent", "/login-foo", "/", "/privacy"])(
+  it.each(["/design-editor", "/nonexistent", "/login-foo", "/", "/privacy", "/help"])(
     "leaves the unknown or public route %s unprotected",
     (path) => {
       expect(isProtectedPath(path)).toBe(false);
@@ -214,6 +215,7 @@ describe("cspPolicy", () => {
 describe("proxy() route gating", () => {
   it("serves a public page without a session", async () => {
     await proxy(requestFor("/design"));
+    await proxy(requestFor("/help"));
 
     expect(mocks.redirect).not.toHaveBeenCalled();
     expect(mocks.next).toHaveBeenCalled();

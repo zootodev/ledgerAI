@@ -4,7 +4,7 @@ import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownItem, DropdownLink } from "@/components/ui/dropdown";
-import { PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/constants";
+import { HELP_PATH, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/constants";
 import { purgeImportCaches, localStore, sessionStore } from "@/lib/import/draft";
 import { cn } from "@/lib/utils/cn";
 
@@ -69,6 +69,7 @@ export function Header({ title, user, actions, onSignOut, className }: HeaderPro
             </div>
             <DropdownLink href="/settings/profile">Profile</DropdownLink>
             <DropdownLink href="/settings">Settings</DropdownLink>
+            <DropdownLink href={HELP_PATH}>Help</DropdownLink>
             <DropdownLink href={PRIVACY_PATH}>Privacy</DropdownLink>
             <DropdownLink href={TERMS_PATH}>Terms</DropdownLink>
             <DropdownItem destructive onClick={handleSignOut}>

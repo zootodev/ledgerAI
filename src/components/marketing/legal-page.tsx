@@ -1,22 +1,30 @@
 import * as React from "react";
 import Link from "next/link";
-import { LEGAL_CONTACT_EMAIL } from "@/lib/legal/constants";
+import { HELP_PATH, LEGAL_CONTACT_EMAIL } from "@/lib/legal/constants";
 import { Wordmark } from "@/components/brand/wordmark";
 
 export interface LegalPageProps {
   title: string;
-  /** Human "last updated" date shown under the title. */
-  updated: string;
+  /** Human "last updated" date shown under the title (legal documents only). */
+  updated?: string;
+  /** Hide the self-link on /help itself. */
+  showHelpLink?: boolean;
   children: React.ReactNode;
 }
 
 /**
- * Shared shell for the static legal pages (/privacy, /terms). These pages are
- * public (see PUBLIC_PATHS in src/proxy.ts) and intentionally plain: a compact
- * header, the document body, and a slim footer with the same links as the
- * landing page so a signed-out visitor is never stranded.
+ * Shared shell for the static public pages (/privacy, /terms, /help). These
+ * pages are public (see PUBLIC_PATHS in src/lib/auth/routes.ts) and
+ * intentionally plain: a compact header, the document body, and a slim footer
+ * with the same links as the landing page so a signed-out visitor is never
+ * stranded.
  */
-export function LegalPage({ title, updated, children }: LegalPageProps) {
+export function LegalPage({
+  title,
+  updated,
+  showHelpLink = true,
+  children,
+}: LegalPageProps) {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="border-b border-border bg-surface">
@@ -38,7 +46,7 @@ export function LegalPage({ title, updated, children }: LegalPageProps) {
           <h1 className="text-3xl font-semibold tracking-tight text-foreground">
             {title}
           </h1>
-          <p className="mt-2 text-sm text-muted">Last updated {updated}</p>
+          {updated && <p className="mt-2 text-sm text-muted">Last updated {updated}</p>}
           <div className="mt-8 space-y-6 text-sm leading-relaxed text-secondary">
             {children}
           </div>
@@ -47,6 +55,11 @@ export function LegalPage({ title, updated, children }: LegalPageProps) {
 
       <footer className="border-t border-border bg-surface">
         <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-center gap-x-5 gap-y-2 px-4 py-6 text-sm text-secondary sm:px-6">
+          {showHelpLink && (
+            <Link href={HELP_PATH} className="transition-colors hover:text-foreground">
+              Help
+            </Link>
+          )}
           <Link href="/privacy" className="transition-colors hover:text-foreground">
             Privacy
           </Link>

@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/server";
 import { isDemoModeEnabled } from "@/lib/auth/demo";
-import { DATA_CONTROLLER, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/constants";
+import { DATA_CONTROLLER, HELP_PATH, PRIVACY_PATH, TERMS_PATH } from "@/lib/legal/constants";
 import { Wordmark } from "@/components/brand/wordmark";
 
 export const metadata: Metadata = {
@@ -58,6 +58,9 @@ export default async function HomePage({
             <a href="#security" className="transition-colors hover:text-foreground">
               Your data
             </a>
+            <Link href={HELP_PATH} className="transition-colors hover:text-foreground">
+              Help
+            </Link>
           </nav>
           <div className="flex items-center gap-2">
             {user ? (
@@ -311,6 +314,9 @@ export default async function HomePage({
             © {new Date().getFullYear()}{" "}{DATA_CONTROLLER}
           </p>
           <div className="flex items-center gap-4">
+            <Link href={HELP_PATH} className="hover:text-foreground">
+              Help
+            </Link>
             <Link href={PRIVACY_PATH} className="hover:text-foreground">
               Privacy
             </Link>

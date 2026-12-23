@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -63,5 +65,14 @@ describe("Header render", () => {
     expect(html).toContain('role="menuitem"');
     expect(html).toContain(">Privacy</a>");
     expect(html).not.toContain("<button");
+  });
+
+  it("includes a Help destination in the user menu", () => {
+    // The dropdown menu is closed during SSR, so assert on the component source.
+    const src = readFileSync(
+      resolve(process.cwd(), "src/components/layout/header.tsx"),
+      "utf8",
+    );
+    expect(src).toContain('<DropdownLink href={HELP_PATH}>Help</DropdownLink>');
   });
 });
