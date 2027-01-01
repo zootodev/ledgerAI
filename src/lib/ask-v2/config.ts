@@ -15,11 +15,25 @@
 //     provider still yields the typed provider-unavailable path.
 // ============================================================
 
-import { readAskAiConfig } from "@/lib/ai/ask-provider";
+import { isAiProviderConfigured, readAskAiConfig } from "@/lib/ai/ask-provider";
 
 /** Server-only gate: may the /ask-v2 surface run at all? Defaults OFF. */
 export function isAskV2Enabled(
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
   return readAskAiConfig(env).askV2Enabled;
+}
+
+/** The user-facing v2 route also requires a live, explicitly configured AI provider. */
+export function isAskV2Available(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const config = readAskAiConfig(env);
+  return (
+    config.askV2Enabled &&
+    config.mode !== "off" &&
+    isAiProviderConfigured(env) &&
+    Boolean(env.AI_API_KEY?.trim()) &&
+    Boolean(env.AI_MODEL?.trim())
+  );
 }

@@ -18,7 +18,7 @@ export const NDPC_NAME = "Nigeria Data Protection Commission";
 export const NDPC_URL = "https://ndpc.gov.ng";
 
 /** Human-readable "last updated" date shown under each document's title. */
-export const LEGAL_UPDATED = "17 October 2026";
+export const LEGAL_UPDATED = "1 January 2027";
 
 /**
  * Machine version stamps recorded with a user's acceptance at signup. Bump
@@ -26,7 +26,7 @@ export const LEGAL_UPDATED = "17 October 2026";
  * materially, so existing consents are not mis-attributed to newer text.
  */
 export const TERMS_VERSION = "2026-10-17";
-export const PRIVACY_VERSION = "2026-10-17";
+export const PRIVACY_VERSION = "2027-01-01";
 
 /** Routes serving the legal documents and Help page (linked from the app shell footer). */
 export const PRIVACY_PATH = "/privacy";
@@ -37,5 +37,10 @@ export const HELP_PATH = "/help";
 export const SUB_PROCESSORS = [
   { name: "Supabase", purpose: "Postgres database, authentication and file storage" },
   { name: "Vercel", purpose: "Application hosting and edge delivery" },
+  {
+    name: "Groq",
+    purpose:
+      "Ask question interpretation and answer generation; emails and digit runs of eight or more in questions and recent messages are masked before they are sent with totals and category names",
+  },
   { name: "Sentry", purpose: "Error monitoring (receives scrubbed, non-personal diagnostics only)" },
 ] as const;

@@ -57,8 +57,8 @@ All configuration is documented inline in [`.env.example`](.env.example). The sh
 | `DATABASE_URL` | Postgres connection string (use the direct connection for migrations) |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase project + anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Server-only.** Admin operations (e.g. account deletion) |
-| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | Optional LLM provider; deterministic fallbacks work without a key |
-| `ASK_V2_ENABLED` | Independent gate for the `/ask-v2` surface — default `false` |
+| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | Optional LLM provider (Groq uses its OpenAI-compatible endpoint by default); Ask remains off without its feature flags |
+| `ASK_V2_ENABLED`, `ASK_LLM_MODE` | `/ask-v2` requires `ASK_V2_ENABLED=true`, a non-`off` mode, and a configured provider; defaults keep it off |
 | `DEMO_MODE_ENABLED`, `DEMO_LOGIN_PASSWORD` | Shared demo entry (default off); use only after the demo account and data are provisioned |
 | `DEMO_ACCOUNT_EMAIL` | Optional shared demo identity; defaults to `demo@zooto.local` |
 | `SEED_ALLOW`, `SEED_DEMO_PASSWORD` | Explicit one-off demo seed opt-in and password; see the shared demo setup below |

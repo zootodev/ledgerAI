@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { isDemoSession } from "@/lib/auth/demo";
 import { ensureOnboarding } from "@/lib/services/auth";
 import { requireAuthContext } from "@/lib/services/auth-context";
+import { isAskV2Available } from "@/lib/ask-v2/config";
+import { AskV2Chat } from "@/components/ask-v2/ask-v2-chat";
+import { signOutAction } from "@/lib/auth/actions";
+import { getAskV2DailyQuota } from "@/lib/ask-v2/quota";
 
 export const metadata: Metadata = {
   title: "Ask LedgerAI",
@@ -13,18 +16,32 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AskV2Page() {
-  // Demo visitors never see Ask, and the route performs no writes for them.
-  if (await isDemoSession()) notFound();
-
-  // Phase 5: Ask is no longer a visible product surface. Normal auth
-  // protection runs first — unfinished profiles still bounce to /onboarding
-  // and signed-out visitors to /login — then the route 404s so an
-  // authenticated visit is never a silent redirect back to the app. The gated
-  // implementation (chat shell, actions, ASK_V2_ENABLED server gate) stays
-  // intact for a future resumption behind the same switch; only the product
-  // surface is hidden.
   await ensureOnboarding();
   const ctx = await requireAuthContext().catch(() => null);
   if (!ctx) redirect("/login");
-  notFound();
+  if (ctx.isDemo || !isAskV2Available()) notFound();
+
+  let questionsRemaining = 0;
+  let quotaUnavailable = false;
+  try {
+    const quota = await getAskV2DailyQuota(ctx.prisma, ctx.business.id);
+    questionsRemaining = quota.questionsRemaining;
+  } catch (error) {
+    quotaUnavailable = true;
+    console.error("[ask-v2] daily quota check failed", {
+      error: error instanceof Error ? error.name : "unknown",
+    });
+  }
+
+  return (
+    <AskV2Chat
+      userName={ctx.user.name ?? undefined}
+      userEmail={ctx.user.email ?? ""}
+      businessName={ctx.business.name}
+      currency={ctx.business.currency}
+      questionsRemaining={questionsRemaining}
+      quotaUnavailable={quotaUnavailable}
+      onSignOut={signOutAction}
+    />
+  );
 }

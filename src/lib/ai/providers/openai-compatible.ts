@@ -137,7 +137,14 @@ export class OpenAiCompatibleClient {
           signal: deadlineAbortSignal(options.signal, this.deadlineMs),
         });
 
-        if (response.status === 429 || response.status >= 500) {
+        if (response.status === 429) {
+          this.debug("http", attempt, startedAt, {
+            status: response.status,
+            statusText: response.statusText,
+          });
+          throw new Error("openai-compatible: upstream 429");
+        }
+        if (response.status >= 500) {
           if (attempt < 2) {
             await sleep(150);
             continue;

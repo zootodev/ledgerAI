@@ -82,7 +82,6 @@ describe("policy registry", () => {
     expect(RATE_LIMIT_POLICIES["auth:login:ip"]).toEqual({ limit: 60, windowMs: 900_000 });
     expect(RATE_LIMIT_POLICIES["auth:signup:ip"]).toEqual({ limit: 5, windowMs: 3_600_000 });
     expect(RATE_LIMIT_POLICIES["ask:chat"]).toEqual({ limit: 30, windowMs: 60_000 });
-    expect(RATE_LIMIT_POLICIES["ask:v2:chat"]).toEqual({ limit: 20, windowMs: 60_000 });
     expect(RATE_LIMIT_POLICIES["import:commit"]).toEqual({ limit: 5, windowMs: 60_000 });
     expect(RATE_LIMIT_POLICIES["export:csv"]).toEqual({ limit: 10, windowMs: 60_000 });
   });

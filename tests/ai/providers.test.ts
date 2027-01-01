@@ -126,6 +126,29 @@ describe("OpenAiCompatibleClient", () => {
     expect(firstBody).toEqual(lastBody);
   });
 
+  it("does not retry a 429 response", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      status: 429,
+      ok: false,
+      statusText: "Too Many Requests",
+      json: async () => ({}),
+    });
+    const client = new OpenAiCompatibleClient({
+      name: "x",
+      baseUrl: "https://api.example.com",
+      apiKey: "secret",
+      model: "gpt-4o-mini",
+      fetchImpl: fetchImpl as never,
+    });
+
+    await expect(
+      client.complete([{ role: "user", content: "hi" }], {
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toThrow(/upstream 429/);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
   it("returns null (never throws) when upstream sends empty content", async () => {
     const fetchImpl = vi.fn().mockResolvedValue({
       status: 200,
@@ -214,6 +237,31 @@ describe("getAskAi selector (server env)", () => {
     expect(runtime.providers.interpreter.configured).toBe(true);
     // Narration stays deterministic off unless ASK_LLM_NARRATION_ENABLED.
     expect(runtime.providers.narrationPlanner.configured).toBe(false);
+  });
+
+  it("uses Groq's OpenAI-compatible endpoint by default without calling the real provider", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      status: 200,
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: "{}" } }] }),
+    });
+    vi.stubGlobal("fetch", fetchImpl);
+    try {
+      const runtime = getAskAi({
+        AI_PROVIDER: "groq",
+        AI_API_KEY: "test-key",
+        AI_MODEL: "test-model",
+      } as unknown as NodeJS.ProcessEnv);
+      await runtime.providers.interpreter.interpret(MESSAGES, {
+        signal: new AbortController().signal,
+      });
+      expect(fetchImpl).toHaveBeenCalledWith(
+        "https://api.groq.com/openai/v1/chat/completions",
+        expect.any(Object),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("enables narration only when ASK_LLM_NARRATION_ENABLED is on", () => {

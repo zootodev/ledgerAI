@@ -179,6 +179,29 @@ describe("interpretAskV2 — tenant and database context can never enter", () =>
     }
     expect(JSON.stringify(payload)).not.toMatch(/prisma|SELECT|sql|conversationId|createdAt|updatedAt/i);
   });
+
+  it("masks email addresses and long digit runs in the question and history before sending", async () => {
+    const interpreter = interpreterStub();
+    await interpretAskV2({
+      message: "Email me at alex@example.com about account 123456789012",
+      history: [{ role: "user", content: "Call 07012345678 or alex@example.com" }],
+      now: NOW,
+      ai: runtime(interpreter),
+    });
+
+    const payload = JSON.parse(providerPayloads(interpreter).user) as {
+      message: string;
+      history: AskV2ConversationMessage[];
+    };
+    expect(payload.message).not.toContain("alex@example.com");
+    expect(payload.message).not.toContain("123456789012");
+    expect(payload.history[0].content).not.toContain("07012345678");
+    expect(payload.history[0].content).not.toContain("alex@example.com");
+    expect(payload.message).toContain("[email]");
+    expect(payload.message).toContain("[number]");
+    expect(payload.history[0].content).toContain("[email]");
+    expect(payload.history[0].content).toContain("[number]");
+  });
 });
 
 describe("interpretAskV2 — provider failure never fabricates", () => {

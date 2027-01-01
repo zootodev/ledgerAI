@@ -102,7 +102,8 @@ describe("Help page", () => {
     for (const bank of ["Zenith", "UBA", "First Bank", "PalmPay"]) {
       expect(copy).not.toContain(bank);
     }
-    expect(copy).not.toMatch(/\bAsk\b/);
+    expect(copy).toContain("Ask");
+    expect(copy).toContain("Groq");
     expect(copy.toLowerCase()).not.toContain("chat");
   });
 

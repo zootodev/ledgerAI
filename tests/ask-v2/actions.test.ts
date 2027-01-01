@@ -3,7 +3,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 // B-2: the gate defaults OFF, so tests that exercise the normal v2 flow must
 // enable it explicitly (restored per test). The gate is read from env at call
 // time, so no module mock is needed — beforeEach/afterEach control it.
-const ORIGINAL_ASK_V2_ENABLED = process.env.ASK_V2_ENABLED;
+const ENV_KEYS = ["ASK_V2_ENABLED", "ASK_LLM_MODE", "AI_PROVIDER", "AI_API_KEY", "AI_MODEL"] as const;
+const ORIGINAL_ENV = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 
 // B-1: keep createAskV2Trace real but intercept emission so tests can assert
 // on the exact per-turn payload without polluting console output.
@@ -22,13 +23,20 @@ vi.mock("@/lib/services/auth-context", () => {
   return { requireAuthContext: vi.fn(), AuthorizationError };
 });
 
-const rateLimitMocks = vi.hoisted(() => ({
-  consumeConfiguredLimit: vi.fn(async () => ({ ok: true, remaining: 20, retryAfterSeconds: 0 })),
+const quotaMocks = vi.hoisted(() => ({
+  getAskV2DailyQuota: vi.fn(async () => ({
+    allowed: true,
+    questionsRemaining: 10,
+    userCount: 0,
+    globalCount: 0,
+  })),
 }));
 
-vi.mock("@/lib/security/rate-limit", () => ({
-  ...rateLimitMocks,
-  RATE_LIMIT_EXCEEDED_MESSAGE: "Too many requests. Please slow down and try again shortly.",
+vi.mock("@/lib/ask-v2/quota", () => ({
+  ...quotaMocks,
+  ASK_V2_DAILY_GLOBAL_LIMIT: 80,
+  ASK_V2_DAILY_USER_LIMIT: 10,
+  ASK_V2_DAILY_QUOTA_ERROR: "Ask is busy right now, try again in a few minutes",
 }));
 
 vi.mock("@/lib/services/assistant-conversations", () => {
@@ -135,11 +143,16 @@ const EMPTY_METRICS = {
 
 beforeEach(() => {
   process.env.ASK_V2_ENABLED = "true";
+  process.env.ASK_LLM_MODE = "canary";
+  process.env.AI_PROVIDER = "groq";
+  process.env.AI_API_KEY = "test-key";
+  process.env.AI_MODEL = "openai/gpt-oss-120b";
   vi.clearAllMocks();
-  rateLimitMocks.consumeConfiguredLimit.mockResolvedValue({
-    ok: true,
-    remaining: 20,
-    retryAfterSeconds: 0,
+  quotaMocks.getAskV2DailyQuota.mockResolvedValue({
+    allowed: true,
+    questionsRemaining: 10,
+    userCount: 0,
+    globalCount: 0,
   });
   mockRequireAuthContext.mockReset();
   mockRequireAuthContext.mockResolvedValue(AUTH as never);
@@ -178,10 +191,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (ORIGINAL_ASK_V2_ENABLED === undefined) {
-    delete process.env.ASK_V2_ENABLED;
-  } else {
-    process.env.ASK_V2_ENABLED = ORIGINAL_ASK_V2_ENABLED;
+  for (const key of ENV_KEYS) {
+    const value = ORIGINAL_ENV[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
   }
 });
 
@@ -549,13 +562,71 @@ describe("askV2Ask — interpreter flow", () => {
     expect(mockExecute).not.toHaveBeenCalled();
   });
 
-  it("maps provider timeout and invalid output to safe non-answers", async () => {
-    for (const kind of ["provider_timeout", "invalid_provider_output"]) {
-      mockInterpret.mockResolvedValue({ kind, provider: { name: "fake", configured: true, model: "m", promptVersion: "v" } } as never);
-      const response = await askV2Ask({ message: "balance?" });
-      expect(response.disposition).toBe("unsupported");
-      expect(mockExecute).not.toHaveBeenCalled();
+  it("uses a confident deterministic query after a provider timeout and labels the answer", async () => {
+    mockInterpret.mockResolvedValue({
+      kind: "provider_timeout",
+      provider: { name: "fake", configured: true, model: "m", promptVersion: "v" },
+    } as never);
+    mockExecute.mockResolvedValue({
+      kind: "answer",
+      query: { intent: "expenses", category: null, period: { kind: "lastMonth" } },
+      answer: { kind: "answer", text: "Spending in July 2026 was ₦187,600.", data: {} },
+      metrics: EMPTY_METRICS,
+      toolKeys: ["summary.get"],
+    } as never);
+    mockPersist.mockResolvedValue({
+      conversationId: CONV,
+      userMessageId: "um-1",
+      assistantMessageId: "am-1",
+      created: true,
+    });
+
+    const response = await askV2Ask({ message: "What did I spend last month?" });
+
+    expect(response.disposition).toBe("answer");
+    if (response.disposition === "answer") {
+      expect(response.text).toContain("Ask is busy right now");
+      expect(response.text).toContain("Spending in July 2026 was ₦187,600.");
+      expect(response.questionsRemaining).toBe(9);
     }
+    expect(mockExecute).toHaveBeenCalledOnce();
+    expect(mockNarrate).not.toHaveBeenCalled();
+  });
+
+  it("clarifies instead of guessing when provider failure has no confident deterministic query", async () => {
+    mockInterpret.mockResolvedValue({
+      kind: "provider_unavailable",
+      provider: { name: "fake", configured: true, model: "m", promptVersion: "v" },
+    } as never);
+
+    const response = await askV2Ask({ message: "How much did I save?" });
+
+    expect(response.disposition).toBe("clarification");
+    expect(response.text).toContain("Ask is busy right now");
+    expect(mockExecute).not.toHaveBeenCalled();
+  });
+
+  it("does not use an invalid provider response as a deterministic query", async () => {
+    mockInterpret.mockResolvedValue({
+      kind: "invalid_provider_output",
+      provider: { name: "fake", configured: true, model: "m", promptVersion: "v" },
+    } as never);
+    const response = await askV2Ask({ message: "balance?" });
+
+    expect(response.disposition).toBe("unsupported");
+    expect(mockExecute).not.toHaveBeenCalled();
+  });
+
+  it("fails closed with a friendly response when quota counting fails", async () => {
+    quotaMocks.getAskV2DailyQuota.mockRejectedValue(new Error("database unavailable"));
+
+    const response = await askV2Ask({ message: "What did I spend?" });
+
+    expect(response.text).toContain("Ask is busy right now");
+    expect(response.questionsRemaining).toBe(0);
+    expect(response.quotaUnavailable).toBe(true);
+    expect(mockInterpret).not.toHaveBeenCalled();
+    expect(mockExecute).not.toHaveBeenCalled();
   });
 
   it("keeps policy authoritative for tool keys — the model gets no channel to choose them", async () => {
@@ -754,21 +825,22 @@ describe("askV2Ask — B-2 gate (ASK_V2_ENABLED)", () => {
     expect(mockExecute).not.toHaveBeenCalled();
   });
 
-  it("throttles an over-limit account without touching the interpreter", async () => {
-    rateLimitMocks.consumeConfiguredLimit.mockResolvedValue({
-      ok: false,
-      remaining: 0,
-      retryAfterSeconds: 30,
+  it("blocks an account at the daily cap without touching the interpreter", async () => {
+    quotaMocks.getAskV2DailyQuota.mockResolvedValue({
+      allowed: false,
+      questionsRemaining: 0,
+      userCount: 10,
+      globalCount: 10,
     });
 
     const response = await askV2Ask({ message: "What did I spend?" });
 
     expect(response.disposition).toBe("unsupported");
     if (response.disposition === "unsupported") {
-      expect(response.reason).toBe("not_financial");
-      expect(response.text).toContain("Too many requests");
+      expect(response.reason).toBe("not_supported");
+      expect(response.text).toContain("10 questions");
     }
-    expect(rateLimitMocks.consumeConfiguredLimit).toHaveBeenCalledWith("ask:v2:chat", "biz-42");
+    expect(quotaMocks.getAskV2DailyQuota).toHaveBeenCalledWith(AUTH.prisma, "biz-42");
     expect(mockInterpret).not.toHaveBeenCalled();
     expect(mockExecute).not.toHaveBeenCalled();
     expect(mockPersist).not.toHaveBeenCalled();
@@ -945,12 +1017,14 @@ describe("askV2Ask — B-1 structured telemetry", () => {
       kind: "provider_timeout",
       provider: { name: "fake-openai", configured: true, model: "m", promptVersion: "v" },
     } as never);
-    await askV2Ask({ message: "balance?" });
+    const response = await askV2Ask({ message: "How much did I save?" });
+    expect(response.disposition).toBe("clarification");
 
     const trace = lastEmitted();
     expect(trace.resultKind).toBe("provider_timeout");
     expect(trace.providerAttempted).toBe(true);
     expect(trace.providerStatus).toBe("timeout");
+    expect(trace.providerOutcome).toBe("fallback");
   });
 
   it("emits an execution_error trace when the executor throws, then rethrows (P-adjacent)", async () => {

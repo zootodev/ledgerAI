@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAskV2Enabled } from "@/lib/ask-v2/config";
+import { isAskV2Available, isAskV2Enabled } from "@/lib/ask-v2/config";
 import { isAskEnabled } from "@/lib/ask/config";
 import { readAskAiConfig } from "@/lib/ai/ask-provider";
 
@@ -56,6 +56,25 @@ describe("ASK_ENABLED gate (v1 /ask on hold)", () => {
   it("defaults to disabled when the variable is absent (safe default OFF)", () => {
     expect(isAskEnabled({} as NodeJS.ProcessEnv)).toBe(false);
     expect(isAskEnabled({ ASK_ENABLED: "" } as unknown as NodeJS.ProcessEnv)).toBe(false);
+  });
+
+  describe("Ask v2 availability gate", () => {
+    const configured = {
+      ASK_V2_ENABLED: "true",
+      ASK_LLM_MODE: "canary",
+      AI_PROVIDER: "groq",
+      AI_API_KEY: "test-key",
+      AI_MODEL: "openai/gpt-oss-120b",
+    } as unknown as NodeJS.ProcessEnv;
+
+    it("requires the flag, a non-off mode, and a configured provider", () => {
+      expect(isAskV2Available(configured)).toBe(true);
+      expect(isAskV2Available({ ...configured, ASK_V2_ENABLED: "false" })).toBe(false);
+      expect(isAskV2Available({ ...configured, ASK_LLM_MODE: "off" })).toBe(false);
+      expect(isAskV2Available({ ...configured, AI_API_KEY: "" })).toBe(false);
+      expect(isAskV2Available({ ...configured, AI_MODEL: "" })).toBe(false);
+      expect(isAskV2Available({ ...configured, AI_PROVIDER: "rules" })).toBe(false);
+    });
   });
 
   it("enables on the canonical truthy forms", () => {

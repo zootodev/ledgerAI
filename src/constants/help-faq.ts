@@ -278,6 +278,17 @@ const YOUR_DATA: HelpFaqGroup = {
   ],
 };
 
+const ASK: HelpFaqGroup = {
+  title: "Ask",
+  items: [
+    {
+      question: "How does Ask work and what does it share?",
+      answer:
+        "Ask uses Groq to interpret questions and generate answers from your books. It shares your question and recent Ask messages after masking email addresses and runs of eight or more digits, plus totals and category names. The daily limit is 10 questions per business, with an overall daily cap.",
+    },
+  ],
+};
+
 const CONTACT: HelpFaqGroup = {
   title: "Contact",
   items: [
@@ -329,6 +340,7 @@ export const HELP_FAQ_GROUPS: HelpFaqGroup[] = [
   IMPORTING,
   CATEGORIES,
   REPORTS,
+  ASK,
   SECURITY,
   YOUR_DATA,
   CONTACT,

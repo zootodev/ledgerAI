@@ -32,6 +32,7 @@ describe("AskV2Chat", () => {
         userEmail="ada@example.com"
         businessName="Acme Studio"
         currency="USD"
+        questionsRemaining={10}
         onSignOut={vi.fn()}
       />,
     );
@@ -47,6 +48,7 @@ describe("AskV2Chat", () => {
         userEmail="ada@example.com"
         businessName="Acme Studio"
         currency="USD"
+        questionsRemaining={10}
       />,
     );
     expect(html).toContain("New conversation");
@@ -56,7 +58,7 @@ describe("AskV2Chat", () => {
 
   it("exposes the transcript as an accessible live region", () => {
     const html = renderToStaticMarkup(
-      <AskV2Chat userName="Ada Lovelace" userEmail="ada@example.com" businessName="Acme" currency="USD" />,
+      <AskV2Chat userName="Ada Lovelace" userEmail="ada@example.com" businessName="Acme" currency="USD" questionsRemaining={10} />,
     );
     expect(html).toContain('role="log"');
     expect(html).toContain('aria-live="polite"');
@@ -69,6 +71,7 @@ describe("AskV2Chat", () => {
         userEmail="ada@example.com"
         businessName="Acme Studio"
         currency="USD"
+        questionsRemaining={10}
       />,
     );
     for (const key of [
@@ -84,7 +87,7 @@ describe("AskV2Chat", () => {
 
   it("does not call the server action during a plain render", () => {
     renderToStaticMarkup(
-      <AskV2Chat userName="Ada" userEmail="ada@example.com" businessName="Acme" currency="USD" />,
+      <AskV2Chat userName="Ada" userEmail="ada@example.com" businessName="Acme" currency="USD" questionsRemaining={10} />,
     );
     expect(askV2Ask).not.toHaveBeenCalled();
   });

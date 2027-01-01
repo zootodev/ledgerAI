@@ -52,6 +52,7 @@ describe("privacy page", () => {
     for (const phrase of [
       "Sentry",
       "Vercel",
+      "Groq",
       "How long we keep it",
       "outside",
       "Nigeria",

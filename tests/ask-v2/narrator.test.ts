@@ -113,6 +113,29 @@ describe("narrateAskV2 — grounded narration", () => {
       ["deterministicFallback", "history", "manifest", "outputSchema", "today", "userMessage"].sort(),
     );
   });
+
+  it("masks email addresses and long digit runs in the question and history before sending", async () => {
+    const interpreter = interpreterStub();
+    await narrateAskV2({
+      ...base,
+      userMessage: "Email alex@example.com about account 123456789012",
+      history: [{ role: "user", content: "Call 07012345678 or alex@example.com" }],
+      ai: runtime(interpreter),
+    });
+
+    const payload = JSON.parse(providerPayloads(interpreter).user) as {
+      userMessage: string;
+      history: Array<{ content: string }>;
+    };
+    expect(payload.userMessage).not.toContain("alex@example.com");
+    expect(payload.userMessage).not.toContain("123456789012");
+    expect(payload.history[0].content).not.toContain("07012345678");
+    expect(payload.history[0].content).not.toContain("alex@example.com");
+    expect(payload.userMessage).toContain("[email]");
+    expect(payload.userMessage).toContain("[number]");
+    expect(payload.history[0].content).toContain("[email]");
+    expect(payload.history[0].content).toContain("[number]");
+  });
 });
 
 describe("narrateAskV2 — narrator prompt JSON output contract", () => {

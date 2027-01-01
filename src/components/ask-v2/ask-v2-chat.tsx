@@ -30,6 +30,8 @@ export interface AskV2ChatProps {
   userEmail: string;
   businessName: string;
   currency: string;
+  questionsRemaining: number;
+  quotaUnavailable?: boolean;
   onSignOut?: () => void;
 }
 
@@ -38,11 +40,19 @@ export function AskV2Chat({
   userEmail,
   businessName,
   currency,
+  questionsRemaining: initialQuestionsRemaining,
+  quotaUnavailable: initialQuotaUnavailable = false,
   onSignOut,
 }: AskV2ChatProps) {
   const router = useRouter();
   const [state, dispatch] = React.useReducer(askV2ChatReducer, ASK_V2_CHAT_INITIAL_STATE);
   const [draft, setDraft] = React.useState("");
+  const [questionsRemaining, setQuestionsRemaining] = React.useState(
+    initialQuestionsRemaining,
+  );
+  const [quotaUnavailable, setQuotaUnavailable] = React.useState(
+    initialQuotaUnavailable,
+  );
 
   // Keep the server-issued conversation id available to async submit without
   // capturing a stale dispatch-closure value.
@@ -67,6 +77,13 @@ export function AskV2Chat({
     try {
       const request = buildAskV2Request(message, requestRef.current);
       const response = await askV2Ask(request);
+      if (response.quotaUnavailable) {
+        setQuestionsRemaining(0);
+        setQuotaUnavailable(true);
+      } else if (typeof response.questionsRemaining === "number") {
+        setQuestionsRemaining(response.questionsRemaining);
+        setQuotaUnavailable(false);
+      }
       dispatch({
         type: "receive",
         text: response.text,
@@ -85,6 +102,7 @@ export function AskV2Chat({
 
   return (
     <AppShell
+      demo={false}
       onSignOut={onSignOut}
       header={{
         title: "Ask",
@@ -123,6 +141,8 @@ export function AskV2Chat({
           onChange={setDraft}
           onSubmit={() => void submit()}
           pending={state.pending}
+          questionsRemaining={questionsRemaining}
+          quotaUnavailable={quotaUnavailable}
         />
       </div>
     </AppShell>

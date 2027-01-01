@@ -46,13 +46,9 @@ import {
   type AskV2Trace,
   type AskV2TraceResultKind,
 } from "@/lib/observability/ask-v2-trace";
-import { isAskV2Enabled } from "@/lib/ask-v2/config";
+import { isAskV2Available } from "@/lib/ask-v2/config";
 import { assertNotDemo } from "@/lib/auth/demo";
 import { requireAuthContext } from "@/lib/services/auth-context";
-import {
-  consumeConfiguredLimit,
-  RATE_LIMIT_EXCEEDED_MESSAGE,
-} from "@/lib/security/rate-limit";
 import {
   persistAssistantExchange,
   findRecentOwnedExchanges,
@@ -83,6 +79,13 @@ import {
   type AskV2Response,
   type AskV2PlanOutcome,
 } from "@/lib/ask-v2/contracts";
+import {
+  ASK_V2_DAILY_GLOBAL_LIMIT,
+  ASK_V2_DAILY_QUOTA_ERROR,
+  ASK_V2_DAILY_USER_LIMIT,
+  getAskV2DailyQuota,
+} from "@/lib/ask-v2/quota";
+import { deterministicAskV2Proposal } from "@/lib/ask-v2/deterministic-fallback";
 
 /* ------------------------------------------------------------
  * Phase 3 message surface (LLM-first)
@@ -112,9 +115,9 @@ function interpretationRunFailure(
 ): AskV2Response {
   const text =
     kind === "provider_timeout"
-      ? "The AI assistant took too long to respond. Please try again."
+      ? "Ask is busy right now, try again in a few minutes."
       : kind === "provider_unavailable"
-        ? "The AI assistant isn't available right now. Please try again shortly."
+        ? "Ask is busy right now, try again in a few minutes."
         : "LedgerAI could not understand that message. Please try again.";
   return { disposition: "unsupported", reason: "not_supported", text, conversationId: null };
 }
@@ -227,8 +230,14 @@ async function narrateVerifiedAnswer(input: {
       latencyMs,
     };
   }
+  const failedProvider =
+    narrated.provider?.configured === true &&
+    (narrated.reason === "provider_unavailable" ||
+      narrated.reason === "provider_timeout");
   return {
-    text: narrated.text,
+    text: failedProvider
+      ? `${ASK_V2_DAILY_QUOTA_ERROR}.\n\n${narrated.text}`
+      : narrated.text,
     kind: "fallback",
     reason: narrated.reason,
     provider: narrated.provider,
@@ -246,9 +255,51 @@ async function narrateVerifiedAnswer(input: {
 export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
   // Demo sessions never reach any Ask surface, including telemetry/persistence.
   await assertNotDemo("Ask isn’t available in the demo.");
-  // B-2: independent surface gate. Enforced server-side BEFORE any interpreter,
-  // narrator, finance execution, persistence, or telemetry runs.
-  if (!isAskV2Enabled()) return v2DisabledResponse();
+  if (!isAskV2Available()) return v2DisabledResponse();
+  const auth = await requireAuthContext();
+  let quota;
+  try {
+    quota = await getAskV2DailyQuota(auth.prisma, auth.business.id);
+  } catch (error) {
+    console.error("[ask-v2] daily quota check failed", {
+      error: error instanceof Error ? error.name : "unknown",
+    });
+    return {
+      disposition: "unsupported",
+      reason: "not_supported",
+      text: ASK_V2_DAILY_QUOTA_ERROR,
+      conversationId: null,
+      questionsRemaining: 0,
+      quotaUnavailable: true,
+    };
+  }
+  if (!quota.allowed) {
+    return {
+      disposition: "unsupported",
+      reason: "not_supported",
+      text:
+        quota.userCount >= ASK_V2_DAILY_USER_LIMIT
+          ? `You've reached today's Ask limit of ${ASK_V2_DAILY_USER_LIMIT} questions.`
+          : `Ask has reached its daily limit of ${ASK_V2_DAILY_GLOBAL_LIMIT} questions across LedgerAI.`,
+      conversationId: null,
+      questionsRemaining: quota.questionsRemaining,
+    };
+  }
+
+  const response = await runAskV2Ask(input, auth);
+  return {
+    ...response,
+    questionsRemaining: Math.max(
+      0,
+      quota.questionsRemaining - (response.disposition === "answer" ? 1 : 0),
+    ),
+  };
+}
+
+async function runAskV2Ask(
+  input: AskV2AskInput,
+  auth: Awaited<ReturnType<typeof requireAuthContext>>,
+): Promise<AskV2Response> {
 
   const traceId = newTraceId();
   const turnStart = performance.now();
@@ -276,19 +327,6 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
       // telemetry failure must not affect the answer path
     }
   };
-
-  const auth = await requireAuthContext();
-
-  const rateLimit = await consumeConfiguredLimit("ask:v2:chat", auth.business.id);
-  if (!rateLimit.ok) {
-    emitV2Trace({ resultKind: "unsupported" });
-    return {
-      disposition: "unsupported",
-      reason: "not_financial",
-      text: RATE_LIMIT_EXCEEDED_MESSAGE,
-      conversationId: null,
-    };
-  }
 
   const parsed = askV2AskInputSchema.safeParse(input);
   if (!parsed.success) {
@@ -329,12 +367,50 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
     ]);
 
   const interpreterStart = performance.now();
-  const interpretation = await interpretAskV2({
+  let interpretation = await interpretAskV2({
     message,
     history,
     now: new Date(),
   });
   interpreterLatencyMs = Math.max(0, Math.round(performance.now() - interpreterStart));
+  let usedDeterministicFallback = false;
+
+  let deterministicFallbackKind: "provider_unavailable" | "provider_timeout" | null = null;
+  if (
+    interpretation.provider.configured &&
+    (interpretation.kind === "provider_unavailable" ||
+      interpretation.kind === "provider_timeout")
+  ) {
+    deterministicFallbackKind = interpretation.kind;
+    const proposal = deterministicAskV2Proposal(message);
+    if (!proposal) {
+      emitV2Trace({
+        provider: interpretation.provider.name,
+        model: interpretation.provider.model,
+        interpreterPromptVersion: interpretation.provider.promptVersion,
+        resultKind: interpretation.kind === "provider_timeout"
+          ? "provider_timeout"
+          : "provider_unavailable",
+        providerAttempted: interpretation.provider.configured,
+        providerOutcome: "fallback",
+        providerStatus: interpretation.kind === "provider_timeout"
+          ? "timeout"
+          : "transport_error",
+      });
+      return {
+        disposition: "clarification",
+        reason: "ambiguous_financial_metric",
+        text: `${ASK_V2_DAILY_QUOTA_ERROR}. Please clarify your financial question.`,
+        conversationId: null,
+      };
+    }
+    usedDeterministicFallback = true;
+    interpretation = {
+      kind: "success",
+      proposal,
+      provider: interpretation.provider,
+    };
+  }
 
   const interpreterTraceFields = {
     provider: interpretation.provider.name,
@@ -413,7 +489,9 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
     return {
       disposition: "unsupported",
       reason: decision.reason,
-      text: unsupportedText(decision.reason),
+      text: usedDeterministicFallback
+        ? `${ASK_V2_DAILY_QUOTA_ERROR}. ${unsupportedText(decision.reason)}`
+        : unsupportedText(decision.reason),
       conversationId: null,
     };
   }
@@ -429,7 +507,9 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
     return {
       disposition: "clarification",
       reason: decision.reason,
-      text: clarificationText(decision.reason),
+      text: usedDeterministicFallback
+        ? `${ASK_V2_DAILY_QUOTA_ERROR}. ${clarificationText(decision.reason)}`
+        : clarificationText(decision.reason),
       conversationId: null,
     };
   }
@@ -474,7 +554,9 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
     return {
       disposition: "unsupported",
       reason: outcome.reason,
-      text: unsupportedText(outcome.reason),
+      text: usedDeterministicFallback
+        ? `${ASK_V2_DAILY_QUOTA_ERROR}. ${unsupportedText(outcome.reason)}`
+        : unsupportedText(outcome.reason),
       conversationId: null,
     };
   }
@@ -491,7 +573,9 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
     return {
       disposition: "clarification",
       reason: outcome.reason,
-      text: clarificationText(outcome.reason),
+      text: usedDeterministicFallback
+        ? `${ASK_V2_DAILY_QUOTA_ERROR}. ${clarificationText(outcome.reason)}`
+        : clarificationText(outcome.reason),
       conversationId: null,
     };
   }
@@ -512,30 +596,42 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
   // the finance engine), and its wording must survive the deterministic
   // grounding check or the verified deterministic text is served instead.
   let narration: NarratedAnswer;
-  try {
-    narration = await narrateVerifiedAnswer({
-      userMessage: message,
-      history,
-      outcome,
-      currency: auth.business.currency,
-      now: executedAt,
-    });
-  } catch (error) {
-    emitV2Trace({
-      ...interpreterTraceFields,
-      resultKind: "execution_error",
-      policyDisposition: "executed",
-      toolKeys: outcome.toolKeys,
-      providerAttempted: true,
-      providerOutcome: "accepted",
-      providerStatus: "ok",
-      narrationKind: "fallback",
-      narrationFallbackReason: "invalid_provider_output",
-    });
-    throw error;
+  if (usedDeterministicFallback) {
+    narration = {
+      text: outcome.answer.text,
+      kind: "not_attempted",
+      reason: null,
+      provider: null,
+      latencyMs: 0,
+    };
+  } else {
+    try {
+      narration = await narrateVerifiedAnswer({
+        userMessage: message,
+        history,
+        outcome,
+        currency: auth.business.currency,
+        now: executedAt,
+      });
+    } catch (error) {
+      emitV2Trace({
+        ...interpreterTraceFields,
+        resultKind: "execution_error",
+        policyDisposition: "executed",
+        toolKeys: outcome.toolKeys,
+        providerAttempted: true,
+        providerOutcome: "accepted",
+        providerStatus: "ok",
+        narrationKind: "fallback",
+        narrationFallbackReason: "invalid_provider_output",
+      });
+      throw error;
+    }
   }
   narratorLatencyMs = narration.latencyMs;
-  const finalText = narration.text;
+  const finalText = usedDeterministicFallback
+    ? `${ASK_V2_DAILY_QUOTA_ERROR}.\n\n${outcome.answer.text}`
+    : narration.text;
 
   try {
     const persisted = await persistAssistantExchange(
@@ -549,12 +645,17 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
     );
     emitV2Trace({
       ...interpreterTraceFields,
-      resultKind: traceNarrationResultKind(narration),
+      resultKind: deterministicFallbackKind ?? traceNarrationResultKind(narration),
       policyDisposition: "executed",
       toolKeys: outcome.toolKeys,
       providerAttempted: true,
-      providerOutcome: "accepted",
-      providerStatus: "ok",
+      providerOutcome: deterministicFallbackKind ? "fallback" : "accepted",
+      providerStatus:
+        deterministicFallbackKind === "provider_timeout"
+          ? "timeout"
+          : deterministicFallbackKind
+            ? "transport_error"
+            : "ok",
       narrationKind: narration.kind,
       narrationFallbackReason: narration.reason,
       groundingPassed: narration.kind === "narrated",
@@ -592,7 +693,7 @@ export async function askV2Turn(input: AskV2Request): Promise<AskV2Response> {
   await assertNotDemo("Ask isn’t available in the demo.");
   // B-2: independent surface gate. Enforced server-side BEFORE any finance
   // execution, persistence, or telemetry runs.
-  if (!isAskV2Enabled()) return v2DisabledResponse();
+  if (!isAskV2Available()) return v2DisabledResponse();
 
   const traceId = newTraceId();
   const turnStart = performance.now();
@@ -617,6 +718,34 @@ export async function askV2Turn(input: AskV2Request): Promise<AskV2Response> {
   };
 
   const auth = await requireAuthContext();
+  let quota;
+  try {
+    quota = await getAskV2DailyQuota(auth.prisma, auth.business.id);
+  } catch (error) {
+    console.error("[ask-v2] daily quota check failed", {
+      error: error instanceof Error ? error.name : "unknown",
+    });
+    return {
+      disposition: "unsupported",
+      reason: "not_supported",
+      text: ASK_V2_DAILY_QUOTA_ERROR,
+      conversationId: null,
+      questionsRemaining: 0,
+      quotaUnavailable: true,
+    };
+  }
+  if (!quota.allowed) {
+    return {
+      disposition: "unsupported",
+      reason: "not_supported",
+      text:
+        quota.userCount >= ASK_V2_DAILY_USER_LIMIT
+          ? `You've reached today's Ask limit of ${ASK_V2_DAILY_USER_LIMIT} questions.`
+          : `Ask has reached its daily limit of ${ASK_V2_DAILY_GLOBAL_LIMIT} questions across LedgerAI.`,
+      conversationId: null,
+      questionsRemaining: quota.questionsRemaining,
+    };
+  }
 
   const parsed = askV2RequestSchema.safeParse(input);
   if (!parsed.success) {

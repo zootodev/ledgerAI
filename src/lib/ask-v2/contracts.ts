@@ -211,6 +211,8 @@ export const askV2ResponseSchema = z.discriminatedUnion("disposition", [
       disposition: z.literal("answer"),
       text: z.string().min(1),
       conversationId: z.string().nullable(),
+      questionsRemaining: z.number().int().min(0).max(10).optional(),
+      quotaUnavailable: z.boolean().optional(),
     })
     .strict(),
   z
@@ -219,6 +221,8 @@ export const askV2ResponseSchema = z.discriminatedUnion("disposition", [
       reason: askV2ClarificationReasonSchema,
       text: z.string().min(1),
       conversationId: z.string().nullable(),
+      questionsRemaining: z.number().int().min(0).max(10).optional(),
+      quotaUnavailable: z.boolean().optional(),
     })
     .strict(),
   z
@@ -227,6 +231,8 @@ export const askV2ResponseSchema = z.discriminatedUnion("disposition", [
       reason: askV2UnsupportedReasonSchema,
       text: z.string().min(1),
       conversationId: z.string().nullable(),
+      questionsRemaining: z.number().int().min(0).max(10).optional(),
+      quotaUnavailable: z.boolean().optional(),
     })
     .strict(),
 ]);

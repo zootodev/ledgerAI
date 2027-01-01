@@ -41,6 +41,7 @@ import {
   ASK_V2_INTERPRETER_PROMPT_VERSION,
   buildAskV2InterpreterMessages,
 } from "./prompts";
+import { maskAskV2History, maskAskV2Text } from "./privacy";
 
 /** One history turn the interpreter may use to ground references. */
 export interface AskV2ConversationMessage {
@@ -134,8 +135,8 @@ export async function interpretAskV2(
 
   const messages = buildAskV2InterpreterMessages({
     now: input.now ?? new Date(),
-    message: input.message,
-    history: input.history,
+    message: maskAskV2Text(input.message),
+    history: maskAskV2History(input.history),
   });
 
   let raw: unknown;

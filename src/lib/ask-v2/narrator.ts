@@ -38,6 +38,7 @@ import {
   buildNarratorMessages,
 } from "./narrator-prompt";
 import { isNarrationGrounded } from "./grounding";
+import { maskAskV2History, maskAskV2Text } from "./privacy";
 
 /**
  * The ONLY structured output the narrator may emit. Extra fields are
@@ -127,8 +128,8 @@ export async function narrateAskV2(
 
   const messages = buildNarratorMessages({
     now: input.now ?? new Date(),
-    userMessage: input.userMessage,
-    history: input.history,
+    userMessage: maskAskV2Text(input.userMessage),
+    history: maskAskV2History(input.history),
     manifest: input.manifest,
     deterministicFallback: input.deterministicText,
   });

@@ -122,15 +122,20 @@ export interface AskAiRuntime {
 export function getAskAi(env: NodeJS.ProcessEnv = process.env): AskAiRuntime {
   const config = readAskAiConfig(env);
   const providerConfigured = isAiProviderConfigured(env);
+  const providerName = (env.AI_PROVIDER ?? "").trim().toLowerCase();
   const apiKey = env.AI_API_KEY;
-  const baseUrl = (env.AI_BASE_URL ?? "https://api.openai.com/v1").trim();
+  const defaultBaseUrl =
+    providerName === "groq"
+      ? "https://api.groq.com/openai/v1"
+      : "https://api.openai.com/v1";
+  const baseUrl = (env.AI_BASE_URL ?? defaultBaseUrl).trim();
   const model = env.AI_MODEL?.trim();
 
   const wiredInterpreter = providerConfigured && apiKey && apiKey.length > 0;
   const wiredNarration = wiredInterpreter && config.narrationEnabled;
 
   const interpreter = wiredInterpreter
-    ? new OpenAiCompatibleInterpreter(env.AI_PROVIDER!.trim().toLowerCase(), {
+    ? new OpenAiCompatibleInterpreter(providerName, {
         baseUrl,
         apiKey,
         model,
@@ -138,7 +143,7 @@ export function getAskAi(env: NodeJS.ProcessEnv = process.env): AskAiRuntime {
     : new DeterministicInterpreter();
 
   const narrationPlanner = wiredNarration
-    ? new OpenAiCompatibleNarrationPlanner(env.AI_PROVIDER!.trim().toLowerCase(), {
+    ? new OpenAiCompatibleNarrationPlanner(providerName, {
         baseUrl,
         apiKey,
         model,
