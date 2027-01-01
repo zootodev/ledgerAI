@@ -174,13 +174,25 @@ async function expireSession(
 }
 
 export async function proxy(request: NextRequest) {
+  const nonce = generateCspNonce();
+  const requestHeaders = new Headers(request.headers);
+  if (process.env.NODE_ENV === "production") {
+    requestHeaders.set("x-nonce", nonce);
+    requestHeaders.set("Content-Security-Policy", cspPolicy(nonce));
+  } else {
+    requestHeaders.delete("x-nonce");
+    requestHeaders.delete("Content-Security-Policy");
+  }
+
   // Health probe fast-path: answer with security headers and no Supabase auth
   // round-trip, so an uptime monitor gets a truthful signal about *this* app
   // and its database even during an auth-provider incident. The route itself
   // returns only a fixed, non-sensitive body.
   if (request.nextUrl.pathname === "/api/health") {
-    const healthResponse = NextResponse.next();
-    applySecurityHeaders(healthResponse, generateCspNonce());
+    const healthResponse = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    applySecurityHeaders(healthResponse, nonce);
     return healthResponse;
   }
 
@@ -189,13 +201,14 @@ export async function proxy(request: NextRequest) {
 
   // Without Supabase configured the app runs in a "setup" mode; do not block.
   if (!supabaseUrl || !supabaseAnonKey) {
-    const setupResponse = NextResponse.next();
-    applySecurityHeaders(setupResponse, generateCspNonce());
+    const setupResponse = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    applySecurityHeaders(setupResponse, nonce);
     return setupResponse;
   }
 
-  let response = NextResponse.next({ request });
-  const nonce = generateCspNonce();
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
@@ -204,7 +217,9 @@ export async function proxy(request: NextRequest) {
       },
       setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        // Keep refreshed auth cookies visible to the downstream server render.
+        requestHeaders.set("cookie", request.cookies.toString());
+        response = NextResponse.next({ request: { headers: requestHeaders } });
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, hardenedCookieOptions(options)),
         );

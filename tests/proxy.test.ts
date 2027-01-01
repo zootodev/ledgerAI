@@ -55,14 +55,26 @@ function nextUrlFor(pathname: string) {
 }
 
 function requestFor(pathname: string) {
+  const cookieJar: { name: string; value: string }[] = [];
   return {
+    headers: new Headers(),
     nextUrl: nextUrlFor(pathname),
     cookies: {
-      getAll: () => [] as { name: string; value: string }[],
-      get: () => undefined,
-      set: vi.fn(),
+      getAll: () => cookieJar,
+      get: (name: string) => cookieJar.find((cookie) => cookie.name === name),
+      set: (name: string, value: string) => {
+        const existing = cookieJar.find((cookie) => cookie.name === name);
+        if (existing) existing.value = value;
+        else cookieJar.push({ name, value });
+      },
+      toString: () => cookieJar.map(({ name, value }) => `${name}=${value}`).join("; "),
     },
   } as never;
+}
+
+function responseHeaderValue(name: string): string | undefined {
+  const calls = lastResponse?.headers.set.mock.calls as unknown as [string, string][];
+  return calls.find(([headerName]) => headerName.toLowerCase() === name.toLowerCase())?.[1];
 }
 
 beforeEach(() => {
@@ -213,6 +225,47 @@ describe("cspPolicy", () => {
 });
 
 describe("proxy() route gating", () => {
+  it("forwards the production CSP nonce to Next and returns the same CSP", async () => {
+    const env = process.env as { NODE_ENV?: string };
+    const savedNodeEnv = env.NODE_ENV;
+    env.NODE_ENV = "production";
+    try {
+      await proxy(requestFor("/design"));
+
+      const forwarded = mocks.next.mock.calls[0][0] as {
+        request: { headers: Headers };
+      };
+      const requestNonce = forwarded.request.headers.get("x-nonce");
+      const requestPolicy = forwarded.request.headers.get("Content-Security-Policy");
+
+      expect(requestNonce).toBeTruthy();
+      expect(requestPolicy).toBe(responseHeaderValue("Content-Security-Policy"));
+      expect(requestNonce).toBe(responseHeaderValue("x-nonce"));
+      expect(requestPolicy).toContain(`'nonce-${requestNonce}'`);
+    } finally {
+      env.NODE_ENV = savedNodeEnv;
+    }
+  });
+
+  it("keeps CSP off the forwarded request and response outside production", async () => {
+    const env = process.env as { NODE_ENV?: string };
+    const savedNodeEnv = env.NODE_ENV;
+    env.NODE_ENV = "development";
+    try {
+      await proxy(requestFor("/design"));
+
+      const forwarded = mocks.next.mock.calls[0][0] as {
+        request: { headers: Headers };
+      };
+      expect(forwarded.request.headers.get("Content-Security-Policy")).toBeNull();
+      expect(forwarded.request.headers.get("x-nonce")).toBeNull();
+      expect(responseHeaderValue("Content-Security-Policy")).toBeUndefined();
+      expect(responseHeaderValue("x-nonce")).toBeUndefined();
+    } finally {
+      env.NODE_ENV = savedNodeEnv;
+    }
+  });
+
   it("serves a public page without a session", async () => {
     await proxy(requestFor("/design"));
     await proxy(requestFor("/help"));
@@ -421,6 +474,10 @@ describe("proxy() session cookie hardening", () => {
           secure: true,
         }),
       );
+      const forwarded = mocks.next.mock.calls.at(-1)?.[0] as {
+        request: { headers: Headers };
+      };
+      expect(forwarded.request.headers.get("cookie")).toContain("sb-token=jwt");
     } finally {
       env.NODE_ENV = savedNodeEnv;
     }
