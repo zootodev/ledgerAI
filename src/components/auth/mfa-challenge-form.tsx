@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
+import { useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { LEGAL_CONTACT_EMAIL } from "@/lib/legal/constants";
 import {
   verifyMfaAction,
@@ -32,6 +33,7 @@ export interface MfaChallengeFormProps {
  */
 export function MfaChallengeForm({ next, email }: MfaChallengeFormProps) {
   const [state, formAction, pending] = useActionState(verifyMfaAction, initialState);
+  const demoNotice = useDemoActionNotice(state);
 
   return (
     <div>
@@ -47,7 +49,7 @@ export function MfaChallengeForm({ next, email }: MfaChallengeFormProps) {
       </p>
 
       <form action={formAction} suppressHydrationWarning className="mt-6 flex flex-col gap-4">
-        {state.error && (
+        {state.error && !demoNotice && (
           <Alert tone="danger" title="We couldn't verify that code">
             {state.error}
           </Alert>
@@ -66,7 +68,7 @@ export function MfaChallengeForm({ next, email }: MfaChallengeFormProps) {
             placeholder="123456"
             autoFocus
             required
-            invalid={Boolean(state.error)}
+            invalid={Boolean(state.error && !demoNotice)}
             className="tracking-[0.4em]"
           />
         </Field>

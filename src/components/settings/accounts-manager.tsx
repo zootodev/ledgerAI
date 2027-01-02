@@ -12,8 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { showDemoActionNotice, useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useToast } from "@/components/ui/use-toast";
 import {
   createAccountAction,
   updateAccountAction,
@@ -30,7 +30,6 @@ export interface AccountsManagerProps {
 
 export function AccountsManager({ accounts, currency }: AccountsManagerProps) {
   const router = useRouter();
-  const toast = useToast();
   const [formOpen, setFormOpen] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState<AccountServiceData | null>(null);
@@ -54,7 +53,7 @@ export function AccountsManager({ accounts, currency }: AccountsManagerProps) {
     fd.set("id", deleting.id);
     const result = await deleteAccountAction(fd);
     if (result?.reason === "demo") {
-      toast.error({ title: "Delete failed", description: result.error });
+      showDemoActionNotice(result);
       return;
     }
     setDeleting(null);
@@ -166,6 +165,7 @@ function AccountFormModal({
 }: AccountFormModalProps) {
   const action = editing ? updateAccountAction : createAccountAction;
   const [state, formAction, pending] = useActionState(action, initialState);
+  const demoNotice = useDemoActionNotice(state);
 
   const notified = React.useRef(false);
   React.useEffect(() => {
@@ -194,7 +194,7 @@ function AccountFormModal({
       }
     >
       <form id="account-form" action={formAction} className="flex flex-col gap-4">
-        {state.error && (
+        {state.error && !demoNotice && (
           <Alert tone="danger" title="Couldn't save the account">
             {state.error}
           </Alert>

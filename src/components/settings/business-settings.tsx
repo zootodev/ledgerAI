@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert } from "@/components/ui/alert";
+import { useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import {
   updateBusinessAction,
   type SettingsActionState,
@@ -38,6 +39,7 @@ export function BusinessSettings({ business }: BusinessSettingsProps) {
     updateBusinessAction,
     initialState,
   );
+  const demoNotice = useDemoActionNotice(state);
 
   return (
     <Card>
@@ -50,7 +52,7 @@ export function BusinessSettings({ business }: BusinessSettingsProps) {
       </CardHeader>
       <CardContent>
         <form action={formAction} className="max-w-md space-y-4">
-          {state.error && (
+          {state.error && !demoNotice && (
             <Alert tone="danger" title="Couldn't save business settings">
               {state.error}
             </Alert>

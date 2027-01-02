@@ -19,7 +19,7 @@ export async function getCategoryRulesAction(): Promise<CategoryRuleDto[]> {
 /** Server action that deletes a learned rule. */
 export async function deleteCategoryRuleAction(
   formData: FormData,
-): Promise<{ ok?: boolean; error?: string }> {
+): Promise<{ ok?: boolean; error?: string; reason?: "demo" }> {
   const demo = await demoGuardResult();
   if (demo) return demo;
   await requireWritableAuthContext();

@@ -29,6 +29,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { useToast } from "@/components/ui/use-toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  showActionFailureNotice,
+  showDemoActionNotice,
+} from "@/components/ui/demo-action-notice";
 import { TransactionForm, type TransactionFormValues } from "@/components/transactions/transaction-form";
 import {
   deleteTransactionAction,
@@ -282,7 +286,7 @@ export function TransactionsView({
       fd.set("id", deleteTarget.id);
       const result = await deleteTransactionAction(fd);
       if (result?.reason === "demo") {
-        toast.error({ title: "Delete failed", description: result.error });
+        showDemoActionNotice(result);
         return;
       }
       setDeleteTarget(null);
@@ -319,10 +323,11 @@ export function TransactionsView({
         toast.success({ title: successTitle });
         router.refresh();
       } else {
-        toast.error({
-          title: "Couldn't update the category",
-          description: res.error ?? "Please try again.",
-        });
+        showActionFailureNotice(
+          res,
+          "Couldn't update the category",
+          "Please try again.",
+        );
       }
     } catch (e) {
       toast.error({

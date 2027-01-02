@@ -22,6 +22,10 @@ import { Alert } from "@/components/ui/alert";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { useToast } from "@/components/ui/use-toast";
+import {
+  showActionFailureNotice,
+  showDemoActionNotice,
+} from "@/components/ui/demo-action-notice";
 import { WizardStepper } from "@/components/import/import-stepper";
 import { ImportSummaryCards } from "@/components/import/import-summary-cards";
 import { ImportRowsTable } from "@/components/import/import-rows-table";
@@ -328,6 +332,7 @@ export function ImportWizard({
           fd.set("file", next);
           const res = await parsePdfImportAction(fd);
           if (!res.ok || !res.headers || !res.rows) {
+            if (showDemoActionNotice(res)) return;
             setParseError(res.error ?? "This PDF could not be read.");
             return;
           }
@@ -617,7 +622,7 @@ export function ImportWizard({
         setLastResult(res.result);
         setStep(1);
       } else {
-        toast.error({ title: "Import failed", description: res.error });
+        showActionFailureNotice(res, "Import failed");
       }
     } catch (e) {
       toast.error({ title: "Import failed", description: e instanceof Error ? e.message : "Please try again." });

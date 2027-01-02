@@ -15,7 +15,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useToast } from "@/components/ui/use-toast";
+import { showDemoActionNotice, useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import {
   confirmMfaAction,
   disableMfaAction,
@@ -42,7 +42,6 @@ export interface SecuritySettingsProps {
  * handed by the server, and disabling always requires a fresh code.
  */
 export function SecuritySettings({ mfaEnabled, factorName }: SecuritySettingsProps) {
-  const toast = useToast();
   const [enrollState, enrollAction, enrollPending] = useActionState(
     enrollMfaAction,
     initialEnroll,
@@ -57,6 +56,9 @@ export function SecuritySettings({ mfaEnabled, factorName }: SecuritySettingsPro
   );
   const [confirmSignOutOpen, setConfirmSignOutOpen] = React.useState(false);
   const [signOutPending, startSignOut] = React.useTransition();
+  const enrollDemo = useDemoActionNotice(enrollState);
+  const confirmDemo = useDemoActionNotice(confirmState);
+  const disableDemo = useDemoActionNotice(disableState);
 
   const enrolling = Boolean(enrollState.qrCode);
 
@@ -64,7 +66,7 @@ export function SecuritySettings({ mfaEnabled, factorName }: SecuritySettingsPro
     startSignOut(async () => {
       const result = await signOutEverywhereAction();
       if (result?.reason === "demo") {
-        toast.error({ title: "Sign out everywhere failed", description: result.error });
+        showDemoActionNotice(result);
       }
     });
   };
@@ -94,7 +96,7 @@ export function SecuritySettings({ mfaEnabled, factorName }: SecuritySettingsPro
               </Alert>
 
               <form action={disableAction} className="space-y-3">
-                {disableState.error && (
+                {disableState.error && !disableDemo && (
                   <Alert tone="danger" title="Couldn't turn off 2FA">
                     {disableState.error}
                   </Alert>
@@ -149,7 +151,7 @@ export function SecuritySettings({ mfaEnabled, factorName }: SecuritySettingsPro
               </div>
 
               <form action={confirmAction} className="space-y-3">
-                {confirmState.error && (
+                {confirmState.error && !confirmDemo && (
                   <Alert tone="danger" title="Check the code">
                     {confirmState.error}
                   </Alert>
@@ -174,7 +176,7 @@ export function SecuritySettings({ mfaEnabled, factorName }: SecuritySettingsPro
             </>
           ) : (
             <form action={enrollAction} className="space-y-3">
-              {enrollState.error && (
+              {enrollState.error && !enrollDemo && (
                 <Alert tone="danger" title="Couldn't start setup">
                   {enrollState.error}
                 </Alert>

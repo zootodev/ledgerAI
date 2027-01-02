@@ -36,6 +36,7 @@ export interface AuthFormState {
   error?: string;
   success?: string;
   info?: string;
+  reason?: "demo";
   /**
    * Optional next step rendered alongside the error (e.g. complete two-step
    * verification before a password change is accepted). Copy that carries an
@@ -48,6 +49,7 @@ export interface AuthFormState {
 export interface MfaFormState {
   error?: string;
   success?: string;
+  reason?: "demo";
 }
 
 /** State for the enrollment step: carries the QR/secret to display. */
@@ -61,6 +63,7 @@ export interface MfaEnrollState extends MfaFormState {
 export interface AccountActionState {
   error?: string;
   success?: string;
+  reason?: "demo";
 }
 
 export async function loginAction(

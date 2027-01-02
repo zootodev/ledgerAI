@@ -4,6 +4,7 @@ import * as React from "react";
 import { useActionState } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
+import { useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -46,6 +47,7 @@ export function OnboardingForm({ defaults }: OnboardingFormProps) {
     completeOnboardingAction,
     initialState,
   );
+  const demoNotice = useDemoActionNotice(state);
   const [step, setStep] = React.useState(1);
   const [stepError, setStepError] = React.useState<string | null>(null);
 
@@ -70,7 +72,7 @@ export function OnboardingForm({ defaults }: OnboardingFormProps) {
     setStep(2);
   };
 
-  const error = state.error ?? stepError;
+  const error = demoNotice ? stepError : state.error ?? stepError;
 
   return (
     <Card>

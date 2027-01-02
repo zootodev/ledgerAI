@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { demoGuardResult } from "@/lib/auth/demo";
+import { demoGuardResult, type DemoBlockedResult } from "@/lib/auth/demo";
 import { getAppBaseUrl } from "@/lib/auth/app-url";
 import { parseEmailOtpType } from "@/lib/auth/email-otp";
 import { resolvePostVerificationTarget } from "@/lib/auth/post-auth";
@@ -26,9 +26,9 @@ function asString(value: FormDataEntryValue | null): string | null {
  */
 export async function confirmEmailAction(
   formData: FormData,
-): Promise<void> {
+): Promise<DemoBlockedResult | void> {
   const demo = await demoGuardResult();
-  if (demo) return;
+  if (demo) return demo;
   const tokenHash = asString(formData.get("token_hash"));
   const type = parseEmailOtpType(asString(formData.get("type")));
   const rawNext = asString(formData.get("next"));

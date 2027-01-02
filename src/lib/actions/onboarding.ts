@@ -19,6 +19,7 @@ import {
 
 export interface OnboardingActionState {
   error?: string;
+  reason?: "demo";
 }
 
 /**

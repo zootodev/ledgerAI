@@ -26,12 +26,14 @@ import { requireAuthContext } from "@/lib/services/auth-context";
 export interface ImportActionState {
   ok?: boolean;
   error?: string;
+  reason?: "demo";
   result?: ImportCommitServiceResult;
 }
 
 export interface PdfParseActionState {
   ok?: boolean;
   error?: string;
+  reason?: "demo";
   headers?: string[];
   rows?: RawImportRow[];
   sections?: ImportSection[];

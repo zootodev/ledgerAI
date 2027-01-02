@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
+import { useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import {
   resendVerificationAction,
   type AuthFormState,
@@ -42,6 +43,7 @@ export function ResendVerificationForm({
     resendVerificationAction,
     initialState,
   );
+  const demoNotice = useDemoActionNotice(state);
 
   // Start the cooldown whenever the page was reached via a resend, then tick
   // it down. The timer lives in an effect, so a static render never schedules
@@ -86,12 +88,12 @@ export function ResendVerificationForm({
         suppressHydrationWarning
         className="mt-6 flex flex-col gap-4"
       >
-        {(state.error || sent) && (
+        {((state.error && !demoNotice) || sent) && (
           <Alert
-            tone={state.error ? "danger" : "info"}
-            title={state.error ? "Couldn't resend" : "Link sent"}
+          tone={state.error && !demoNotice ? "danger" : "info"}
+          title={state.error && !demoNotice ? "Couldn't resend" : "Link sent"}
           >
-            {state.error ?? "We sent a fresh confirmation link. It can take a minute to arrive."}
+          {(state.error && !demoNotice) || "We sent a fresh confirmation link. It can take a minute to arrive."}
           </Alert>
         )}
         {state.success && (

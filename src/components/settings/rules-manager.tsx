@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { showDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { EmptyState } from "@/components/ui/empty-state";
 import { deleteCategoryRuleAction } from "@/lib/actions/rules";
 import type { CategoryRuleDto } from "@/types";
@@ -28,7 +29,8 @@ export function RulesManager({ rules }: RulesManagerProps) {
     try {
       const fd = new FormData();
       fd.set("id", deleting.id);
-      await deleteCategoryRuleAction(fd);
+      const result = await deleteCategoryRuleAction(fd);
+      if (showDemoActionNotice(result)) return;
       setDeleting(null);
       router.refresh();
     } finally {

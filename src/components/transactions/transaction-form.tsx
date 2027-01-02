@@ -9,6 +9,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
+import { useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import {
   createTransactionAction,
   updateTransactionAction,
@@ -58,6 +59,7 @@ export function TransactionForm({
   const action = isEdit ? updateTransactionAction : createTransactionAction;
 
   const [state, formAction, pending] = useActionState(action, initialState);
+  const demoNotice = useDemoActionNotice(state);
   const [type, setType] = React.useState<TransactionFormValues["type"]>(
     (transaction?.type as TransactionFormValues["type"]) ??
       defaultType ??
@@ -109,7 +111,7 @@ export function TransactionForm({
         onSubmit={handleSubmit}
         className="flex flex-col gap-4"
       >
-        {state.error && (
+        {state.error && !demoNotice && (
           <Alert tone="danger" title="Couldn't save the transaction">
             {state.error}
           </Alert>

@@ -13,8 +13,8 @@ import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { showDemoActionNotice, useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils/cn";
 import {
   createCategoryAction,
@@ -31,7 +31,6 @@ export interface CategoriesManagerProps {
 
 export function CategoriesManager({ categories }: CategoriesManagerProps) {
   const router = useRouter();
-  const toast = useToast();
   const [formOpen, setFormOpen] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
   const [defaultType, setDefaultType] = React.useState<"income" | "expense">("expense");
@@ -69,7 +68,7 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
     fd.set("id", deleting.id);
     const result = await deleteCategoryAction(fd);
     if (result?.reason === "demo") {
-      toast.error({ title: "Delete failed", description: result.error });
+      showDemoActionNotice(result);
       return;
     }
     setDeleting(null);
@@ -249,6 +248,7 @@ function CategoryFormModal({
 }: CategoryFormModalProps) {
   const action = editing ? updateCategoryAction : createCategoryAction;
   const [state, formAction, pending] = useActionState(action, initialState);
+  const demoNotice = useDemoActionNotice(state);
   // The type is controlled so the name hint can match it: an income category
   // is usually better exemplified by "Consulting fees" than "Fuel & tolls".
   const [categoryType, setCategoryType] = React.useState<"income" | "expense">(
@@ -284,7 +284,7 @@ function CategoryFormModal({
       }
     >
       <form id="category-form" action={formAction} className="flex flex-col gap-4">
-        {state.error && (
+        {state.error && !demoNotice && (
           <Alert tone="danger" title="Couldn't save the category">
             {state.error}
           </Alert>

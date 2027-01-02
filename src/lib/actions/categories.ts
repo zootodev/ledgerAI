@@ -14,6 +14,7 @@ import type { CategoryInput } from "@/lib/services/categories";
 export interface CategoryActionState {
   ok?: boolean;
   error?: string;
+  reason?: "demo";
 }
 
 function readInput(formData: FormData): CategoryInput {

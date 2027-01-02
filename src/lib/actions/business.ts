@@ -14,6 +14,7 @@ import {
 export interface SettingsActionState {
   ok?: boolean;
   error?: string;
+  reason?: "demo";
 }
 
 function emptyToNull(value: string): string | null {

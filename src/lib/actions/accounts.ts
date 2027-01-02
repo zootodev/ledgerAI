@@ -14,6 +14,7 @@ import type { AccountInput } from "@/lib/services/accounts";
 export interface AccountActionState {
   ok?: boolean;
   error?: string;
+  reason?: "demo";
 }
 
 function emptyToNull(value: string): string | null {

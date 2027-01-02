@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
+import { useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { PasswordField } from "@/components/auth/password-field";
 import { AuthValueStrip } from "@/components/auth/auth-value-strip";
 import { useAuthFieldErrors } from "@/components/auth/use-auth-field-errors";
@@ -46,6 +47,7 @@ function serverFieldErrors(message: string | undefined): Record<string, string> 
 
 export function SignupForm() {
   const [state, formAction, pending] = useActionState(signupAction, initialState);
+  const demoNotice = useDemoActionNotice(state);
   const { errors, formRef, onBlur, onSubmit } = useAuthFieldErrors(SIGNUP_VALIDATORS);
   const fromServer = serverFieldErrors(state.error);
 
@@ -68,7 +70,7 @@ export function SignupForm() {
         suppressHydrationWarning
         className="mt-6 flex flex-col gap-4"
       >
-        {state.error && (
+        {state.error && !demoNotice && (
           <Alert tone="danger" title="Couldn't create account">
             {state.error}
           </Alert>

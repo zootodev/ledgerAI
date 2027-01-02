@@ -74,7 +74,7 @@ export async function askAssistant(
 
 export type ListConversationsResult =
   | { ok: true; conversations: ConversationSummary[] }
-  | { ok: false };
+  | { ok: false; reason?: "demo"; error?: string };
 
 export async function listConversationsAction(): Promise<ListConversationsResult> {
   const demo = await demoGuardResult();
@@ -95,7 +95,7 @@ export type GetConversationResult =
       conversation: { id: string; title: string };
       messages: ConversationMessage[];
     }
-  | { ok: false; gone: boolean };
+  | { ok: false; gone: boolean; reason?: "demo"; error?: string };
 
 export async function getConversationAction(
   conversationId: string,
@@ -120,7 +120,7 @@ export async function getConversationAction(
 export async function renameConversationAction(
   conversationId: string,
   title: string,
-): Promise<{ ok: boolean }> {
+): Promise<{ ok: boolean; reason?: "demo"; error?: string }> {
   const demo = await demoGuardResult();
   if (demo) return demo;
   if (!isAskEnabled()) return { ok: false };
@@ -134,7 +134,7 @@ export async function renameConversationAction(
 
 export async function deleteConversationAction(
   conversationId: string,
-): Promise<{ ok: boolean }> {
+): Promise<{ ok: boolean; reason?: "demo"; error?: string }> {
   const demo = await demoGuardResult();
   if (demo) return demo;
   if (!isAskEnabled()) return { ok: false };
@@ -146,7 +146,11 @@ export async function deleteConversationAction(
   }
 }
 
-export async function deleteAllConversationsAction(): Promise<{ ok: boolean }> {
+export async function deleteAllConversationsAction(): Promise<{
+  ok: boolean;
+  reason?: "demo";
+  error?: string;
+}> {
   const demo = await demoGuardResult();
   if (demo) return demo;
   if (!isAskEnabled()) return { ok: false };

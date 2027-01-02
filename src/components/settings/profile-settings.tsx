@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
+import { useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import {
   updateProfileAction,
   type SettingsActionState,
@@ -25,6 +26,7 @@ export function ProfileSettings({ initialName, email }: ProfileSettingsProps) {
     updateProfileAction,
     initialState,
   );
+  const demoNotice = useDemoActionNotice(state);
 
   return (
     <Card>
@@ -37,7 +39,7 @@ export function ProfileSettings({ initialName, email }: ProfileSettingsProps) {
       </CardHeader>
       <CardContent>
         <form action={formAction} className="max-w-md space-y-4">
-          {state.error && (
+          {state.error && !demoNotice && (
             <Alert tone="danger" title="Couldn't save your profile">
               {state.error}
             </Alert>

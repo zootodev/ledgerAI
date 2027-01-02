@@ -92,7 +92,7 @@ describe("demo-blocked server actions", () => {
   });
 
   it("does not throw on the email confirmation action", async () => {
-    await expect(confirmEmailAction(formData())).resolves.toBeUndefined();
+    await expect(confirmEmailAction(formData())).resolves.toEqual(DEMO_RESULT);
   });
 
   it("returns a schema-valid demo refusal from ask-v2 without invoking the engine", async () => {

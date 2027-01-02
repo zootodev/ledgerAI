@@ -1,6 +1,11 @@
+"use client";
+
+import * as React from "react";
 import { AlertTriangle, KeyRound, MailCheck } from "lucide-react";
 import { ConfirmSubmitButton } from "@/components/auth/confirm-submit-button";
+import { showDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { emailLinkKind, type EmailLinkKind } from "@/lib/auth/email-otp";
+import type { DemoBlockedResult } from "@/lib/auth/demo";
 import type { EmailOtpType } from "@supabase/supabase-js";
 
 interface ConfirmCopy {
@@ -54,7 +59,7 @@ export interface EmailConfirmCardProps {
   /** Already validated, same-origin relative path — or "" when there is none. */
   next: string;
   /** Server action that verifies the token on submit. */
-  action: (formData: FormData) => void | Promise<void>;
+  action: (formData: FormData) => Promise<DemoBlockedResult | void>;
 }
 
 /**
@@ -70,6 +75,12 @@ export function EmailConfirmCard({
 }: EmailConfirmCardProps) {
   const copy = COPY[emailLinkKind(type)];
   const { Icon } = copy;
+  const formAction = React.useCallback(
+    async (formData: FormData) => {
+      showDemoActionNotice(await action(formData));
+    },
+    [action],
+  );
 
   return (
     <div>
@@ -79,7 +90,7 @@ export function EmailConfirmCard({
       <h1 className="mt-4 text-xl font-semibold text-foreground">{copy.title}</h1>
       <p className="mt-1 text-sm text-muted">{copy.description}</p>
 
-      <form action={action} className="mt-6 flex flex-col gap-4">
+      <form action={formAction} className="mt-6 flex flex-col gap-4">
         <input type="hidden" name="token_hash" value={tokenHash} />
         <input type="hidden" name="type" value={type} />
         {next && <input type="hidden" name="next" value={next} />}

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
+import { useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import {
   deleteAccountAction,
   type AccountActionState,
@@ -45,6 +46,7 @@ export function AccountSettings({ email, demo = false }: AccountSettingsProps) {
     deleteAccountAction,
     initialState,
   );
+  const demoNotice = useDemoActionNotice(state);
   const [confirmText, setConfirmText] = React.useState("");
   const confirmed = confirmText.trim().toUpperCase() === "DELETE";
 
@@ -103,7 +105,7 @@ export function AccountSettings({ email, demo = false }: AccountSettingsProps) {
         </CardHeader>
         <CardContent>
           <form action={formAction} className="space-y-4">
-            {state.error && (
+            {state.error && !demoNotice && (
               <Alert tone="danger" title="Couldn't delete your account">
                 {state.error}
               </Alert>
@@ -121,7 +123,7 @@ export function AccountSettings({ email, demo = false }: AccountSettingsProps) {
                 placeholder="DELETE"
                 value={confirmText}
                 onChange={(event) => setConfirmText(event.target.value)}
-                invalid={Boolean(state.error)}
+                invalid={Boolean(state.error && !demoNotice)}
                 required
               />
             </Field>

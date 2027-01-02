@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
+import { useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { PasswordField } from "@/components/auth/password-field";
 import { AuthValueStrip } from "@/components/auth/auth-value-strip";
 import { useAuthFieldErrors } from "@/components/auth/use-auth-field-errors";
@@ -33,6 +34,7 @@ const LOGIN_VALIDATORS: FieldValidators = {
 
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
+  const demoNotice = useDemoActionNotice(state);
   const { errors, formRef, onBlur, onSubmit } = useAuthFieldErrors(LOGIN_VALIDATORS);
 
   return (
@@ -49,7 +51,7 @@ export function LoginForm() {
         suppressHydrationWarning
         className="mt-6 flex flex-col gap-4"
       >
-        {state.error && (
+        {state.error && !demoNotice && (
           <Alert tone="danger" title="Couldn't sign in">
             {state.error}
           </Alert>

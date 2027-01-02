@@ -25,6 +25,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { showDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { Label } from "@/components/ui/label";
 import { Bot, History, Loader2, Plus, Send } from "lucide-react";
 import {
@@ -150,7 +151,7 @@ export function AskShell({
         setConversations(result.conversations);
         setHistoryError(false);
       } else {
-        setHistoryError(true);
+        if (!showDemoActionNotice(result)) setHistoryError(true);
       }
     } catch (error) {
       if (isAuthError(error)) {
@@ -170,6 +171,8 @@ export function AskShell({
         const result = await getConversationAction(id);
         if (result.ok) {
           setMessages(result.messages);
+        } else if (showDemoActionNotice(result)) {
+          return;
         } else if (result.gone) {
           setMessages([]);
           setConversations((prev) => prev.filter((c) => c.id !== id));
@@ -262,7 +265,8 @@ export function AskShell({
     if (!question || isAsking) return;
 
     setInput("");
-    setTransient((prev) => [...prev, localBubble("user", question)]);
+    const userBubble = localBubble("user", question);
+    setTransient((prev) => [...prev, userBubble]);
     setIsAsking(true);
 
     let answer: AskAssistantReturn;
@@ -283,6 +287,11 @@ export function AskShell({
     }
 
     if (answer.kind === "error") {
+      if (showDemoActionNotice(answer)) {
+        setInput(question);
+        setTransient((prev) => prev.filter((message) => message.id !== userBubble.id));
+        return;
+      }
       if (answer.conversationGone) {
         setConversations((prev) => prev.filter((c) => c.id !== activeIdRef.current));
         setActiveId(null);
@@ -321,6 +330,7 @@ export function AskShell({
     setRenamePending(true);
     try {
       const result = await renameConversationAction(renameTarget.id, renameValue);
+      if (showDemoActionNotice(result)) return;
       if (result.ok) {
         const title = renameValue.trim();
         setConversations((prev) =>
@@ -343,6 +353,7 @@ export function AskShell({
     setDeletePending(true);
     try {
       const result = await deleteConversationAction(deleteTarget.id);
+      if (showDemoActionNotice(result)) return;
       if (result.ok) {
         const deletedId = deleteTarget.id;
         setConversations((prev) => prev.filter((c) => c.id !== deletedId));
@@ -373,6 +384,7 @@ export function AskShell({
     setDeleteAllPending(true);
     try {
       const result = await deleteAllConversationsAction();
+      if (showDemoActionNotice(result)) return;
       if (result.ok) {
         setConversations([]);
         setActiveId(null);

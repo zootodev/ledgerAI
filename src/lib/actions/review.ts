@@ -16,6 +16,7 @@ const REVIEW_PATHS = ["/review", "/transactions", "/overview"];
 export interface ReviewActionState {
   ok?: boolean;
   error?: string;
+  reason?: "demo";
   affected?: number;
   clearedByCascade?: number;
   restored?: number;

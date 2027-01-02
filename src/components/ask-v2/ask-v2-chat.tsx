@@ -15,6 +15,7 @@ import { Plus } from "lucide-react";
 import { askV2Ask } from "@/app/ask-v2/actions";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
+import { showDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { AskV2Transcript } from "@/components/ask-v2/ask-v2-transcript";
 import { AskV2Composer } from "@/components/ask-v2/ask-v2-composer";
 import {
@@ -77,6 +78,10 @@ export function AskV2Chat({
     try {
       const request = buildAskV2Request(message, requestRef.current);
       const response = await askV2Ask(request);
+      if (showDemoActionNotice(response)) {
+        setDraft(message);
+        return;
+      }
       if (response.quotaUnavailable) {
         setQuestionsRemaining(0);
         setQuotaUnavailable(true);

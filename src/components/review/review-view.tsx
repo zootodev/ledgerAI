@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { showActionFailureNotice } from "@/components/ui/demo-action-notice";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
 import {
@@ -60,7 +61,7 @@ export function ReviewView({
   demo,
 }: ReviewViewProps) {
   const router = useRouter();
-  const { success, error: showError } = useToast();
+  const { success } = useToast();
   const [groups, setGroups] = React.useState(initialGroups);
   const [loadedCount, setLoadedCount] = React.useState(initialGroups.length);
   const [doneCount, setDoneCount] = React.useState(0);
@@ -105,7 +106,7 @@ export function ReviewView({
     const result = await undoReviewGroupAction(fd);
     window.sessionStorage.removeItem(UNDO_TOKEN_KEY);
     if (!result.ok) {
-      showError({ title: "Couldn't undo", description: result.error });
+      showActionFailureNotice(result, "Couldn't undo");
       return;
     }
     const refreshFd = new FormData();
@@ -131,7 +132,7 @@ export function ReviewView({
       if (categoryId) fd.set("categoryId", categoryId);
       const result = await applyReviewGroupAction(fd);
       if (!result.ok) {
-        showError({ title: "Couldn't review this group", description: result.error });
+        showActionFailureNotice(result, "Couldn't review this group");
         return;
       }
       setGroups((current) => current.filter((item) => item.key !== group.key));
@@ -156,7 +157,7 @@ export function ReviewView({
       fd.set("groupKey", group.key);
       const result = await markOwnTransferGroupAction(fd);
       if (!result.ok) {
-        showError({ title: "Couldn't mark this own transfer", description: result.error });
+        showActionFailureNotice(result, "Couldn't mark this own transfer");
         return;
       }
       setGroups((current) => current.filter((item) => item.key !== group.key));
@@ -198,7 +199,7 @@ export function ReviewView({
         ? await setTransactionCategoryAction(fdWith(fd, "categoryId", categoryId))
         : await confirmTransactionCategoryAction(fd);
       if (!result.ok) {
-        showError({ title: "Couldn't update this row", description: result.error });
+        showActionFailureNotice(result, "Couldn't update this row");
         return;
       }
       setGroups((current) =>
@@ -231,7 +232,7 @@ export function ReviewView({
       fd.set("offset", String(loadedCount));
       const result = await listMoreReviewGroupsAction(fd);
       if (!result.ok || !result.groups) {
-        showError({ title: "Couldn't load more groups", description: result.error });
+        showActionFailureNotice(result, "Couldn't load more groups");
         return;
       }
       setGroups((current) => [...current, ...result.groups!]);
@@ -246,7 +247,7 @@ export function ReviewView({
     try {
       const result = await acceptAllRemainingAction(new FormData());
       if (!result.ok) {
-        showError({ title: "Couldn't accept all suggestions", description: result.error });
+        showActionFailureNotice(result, "Couldn't accept all suggestions");
         return;
       }
       setGroups([]);

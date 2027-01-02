@@ -16,6 +16,7 @@ import type { TransactionInput } from "@/lib/services/transactions";
 export interface TransactionActionState {
   ok?: boolean;
   error?: string;
+  reason?: "demo";
 }
 
 const TRANSACTION_PATHS = ["/transactions", "/income", "/expenses", "/overview"];

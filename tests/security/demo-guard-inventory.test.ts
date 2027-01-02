@@ -113,6 +113,40 @@ const routeExceptions = new Map([
 ]);
 
 describe("demo mutation guard inventory", () => {
+  it("routes demo-blocked UI results through the shared neutral notice helper", () => {
+    const consumers = [
+      "src/components/review/review-view.tsx",
+      "src/components/transactions/transactions-view.tsx",
+      "src/components/transactions/transaction-form.tsx",
+      "src/components/settings/categories-manager.tsx",
+      "src/components/settings/accounts-manager.tsx",
+      "src/components/settings/rules-manager.tsx",
+      "src/components/settings/security-settings.tsx",
+      "src/components/settings/account-settings.tsx",
+      "src/components/settings/profile-settings.tsx",
+      "src/components/settings/business-settings.tsx",
+      "src/components/import/import-wizard.tsx",
+      "src/components/onboarding/onboarding-form.tsx",
+      "src/components/ask/ask-shell.tsx",
+      "src/components/ask-v2/ask-v2-chat.tsx",
+      "src/components/auth/login-form.tsx",
+      "src/components/auth/signup-form.tsx",
+      "src/components/auth/forgot-password-form.tsx",
+      "src/components/auth/reset-password-form.tsx",
+      "src/components/auth/resend-verification-form.tsx",
+      "src/components/auth/mfa-challenge-form.tsx",
+      "src/components/auth/email-confirm-card.tsx",
+    ];
+
+    for (const consumer of consumers) {
+      const source = readFileSync(join(process.cwd(), consumer), "utf8");
+      expect(
+        source,
+        `${consumer} must use the shared demo-action notice helper`,
+      ).toMatch(/(?:showActionFailureNotice|showDemoActionNotice|useDemoActionNotice)/);
+    }
+  });
+
   it("requires a first-statement demo guard for every server-action export", () => {
     const discovered = new Set<string>();
     const failures: string[] = [];

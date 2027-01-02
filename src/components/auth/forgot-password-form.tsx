@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
+import { useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { useAuthFieldErrors } from "@/components/auth/use-auth-field-errors";
 import {
   fieldValue,
@@ -32,8 +33,10 @@ export function ForgotPasswordForm() {
     forgotPasswordAction,
     initialState,
   );
+  const demoNotice = useDemoActionNotice(state);
   const { errors, formRef, onBlur, onSubmit } = useAuthFieldErrors(FORGOT_VALIDATORS);
-  const emailError = serverFieldErrors(state.error).email ?? errors.email;
+  const emailError =
+    serverFieldErrors(demoNotice ? undefined : state.error).email ?? errors.email;
 
   return (
     <div>
@@ -52,7 +55,7 @@ export function ForgotPasswordForm() {
         suppressHydrationWarning
         className="mt-6 flex flex-col gap-4"
       >
-        {state.error && (
+        {state.error && !demoNotice && (
           <Alert tone="danger" title="Couldn't send the link">
             {state.error}
           </Alert>

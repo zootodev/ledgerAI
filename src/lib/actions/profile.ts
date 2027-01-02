@@ -9,6 +9,7 @@ import { updateOwnProfile } from "@/lib/services/auth";
 export interface SettingsActionState {
   ok?: boolean;
   error?: string;
+  reason?: "demo";
 }
 
 export async function updateProfileAction(

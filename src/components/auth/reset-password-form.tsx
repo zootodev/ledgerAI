@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
+import { useDemoActionNotice } from "@/components/ui/demo-action-notice";
 import { PasswordField } from "@/components/auth/password-field";
 import { useAuthFieldErrors } from "@/components/auth/use-auth-field-errors";
 import {
@@ -58,8 +59,9 @@ export function ResetPasswordForm() {
     updatePasswordAction,
     initialState,
   );
+  const demoNotice = useDemoActionNotice(state);
   const { errors, formRef, onBlur, onSubmit } = useAuthFieldErrors(RESET_VALIDATORS);
-  const fromServer = resetFieldErrors(state);
+  const fromServer = resetFieldErrors(demoNotice ? {} : state);
 
   const passwordError = fromServer.password ?? errors.password;
   const confirmError = fromServer.confirm ?? errors.confirm;
@@ -81,7 +83,7 @@ export function ResetPasswordForm() {
         suppressHydrationWarning
         className="mt-6 flex flex-col gap-4"
       >
-        {state.error && (
+        {state.error && !demoNotice && (
           <Alert tone="danger" title="Couldn't update your password">
             {state.error}
             {state.errorAction && (
