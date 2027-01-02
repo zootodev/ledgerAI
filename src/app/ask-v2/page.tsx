@@ -8,7 +8,7 @@ import { signOutAction } from "@/lib/auth/actions";
 import { getAskV2DailyQuota } from "@/lib/ask-v2/quota";
 
 export const metadata: Metadata = {
-  title: "Ask LedgerAI",
+  title: "Ask",
   // Hidden surface: keep it out of search indexes along with the 404.
   robots: { index: false, follow: false },
 };

@@ -304,6 +304,48 @@ describe("resolveAgainstFrames", () => {
     });
   });
 
+  it("resolves a month-before follow-up into the preceding calendar month", () => {
+    const jan = new Date("2027-01-01T12:00:00.000Z");
+    const decemberFrame = buildContextFrame({
+      conversationId: "c1",
+      businessId: "b1",
+      question: "How much did I spend in December 2026?",
+      answer: "Spending in December 2026 was ₦1,000.",
+      createdAt: "",
+      exchangeIndex: 0,
+      now: jan,
+    });
+    const followUp = "What about the month before?";
+    const resolution = resolveAgainstFrames(
+      followUp,
+      classifyFollowUp(followUp, jan),
+      [decemberFrame],
+      jan,
+    );
+
+    expect(resolution.kind).toBe("resolved");
+    if (resolution.kind !== "resolved") return;
+    expect(resolution.query.period).toMatchObject({
+      kind: "custom",
+      from: "2026-11-01",
+      to: "2026-11-30",
+      label: "November 2026",
+    });
+    expect(
+      answerFromMetrics(
+        resolution.query,
+        metrics({
+          summary: summarizePeriod(0, 0, 0),
+          priorSummary: summarizePeriod(0, 0, 0),
+          categoryTotals: [],
+          count: { income: 0, expenses: 0, transfers: 0 },
+        }),
+        "NGN",
+        jan,
+      ).text,
+    ).toBe("No spending recorded in November 2026 (₦0).");
+  });
+
   it("gives a hypothetical its prior period and a profit goal default", () => {
     const f = frame(
       "Did I make a profit last month?",
@@ -424,6 +466,18 @@ describe("helpers", () => {
     expect(shiftRangeBack("2026-01-01", "2026-12-31")).toEqual([
       "2025-01-01",
       "2025-12-31",
+    ]);
+    expect(shiftRangeBack("2026-10-01", "2026-10-31")).toEqual([
+      "2026-09-01",
+      "2026-09-30",
+    ]);
+    expect(shiftRangeBack("2026-07-01", "2026-09-30")).toEqual([
+      "2026-04-01",
+      "2026-06-30",
+    ]);
+    expect(shiftRangeBack("2026-10-02", "2026-10-31")).toEqual([
+      "2026-09-02",
+      "2026-10-01",
     ]);
   });
 

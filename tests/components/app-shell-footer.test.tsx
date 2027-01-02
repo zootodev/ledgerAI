@@ -55,4 +55,9 @@ describe("AppShell legal footer (item 6)", () => {
     const html = render();
     expect(html).toContain("LedgerAI");
   });
+
+  it("separates the copyright year from the data controller", () => {
+    const html = render();
+    expect(html).toContain(`<span>© ${new Date().getFullYear()} LedgerAI</span>`);
+  });
 });

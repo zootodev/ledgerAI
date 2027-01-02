@@ -163,7 +163,7 @@ describe("askAssistantQuestion (persistent pipeline)", () => {
     expect(conversationId).toBe("c1");
   });
 
-  it("persists insufficient answers too (they were asked and answered)", async () => {
+  it("persists zero-spending answers too (they were asked and answered)", async () => {
     mockPrisma.transaction.groupBy
       .mockResolvedValueOnce([]) // current
       .mockResolvedValueOnce([]); // prior
@@ -175,7 +175,8 @@ describe("askAssistantQuestion (persistent pipeline)", () => {
     });
 
     const result = await askAssistantQuestion("How much did I spend?", null, NOW);
-    expect(result.kind).toBe("insufficient");
+    expect(result.kind).toBe("answer");
+    expect(result.text).toBe("No spending recorded in August 2026 (₦0).");
     expect(mockPersistExchange).toHaveBeenCalledTimes(1);
   });
 

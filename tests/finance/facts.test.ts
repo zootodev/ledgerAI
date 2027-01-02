@@ -68,6 +68,24 @@ describe("buildFactManifest", () => {
     expect(factsFor(query, metricsFor({ expenses: 600_000, categories: [] }))).toBeNull();
   });
 
+  it("certifies an empty distribution as zero spending without category facts", () => {
+    const query: AssistantQuery = {
+      intent: "spendingDistribution",
+      category: null,
+      period: { kind: "month", month: 10, year: 2026 },
+    };
+    const built = factsFor(query, metricsFor({ expenses: 0, categories: [] }));
+
+    expect(built).not.toBeNull();
+    expect(built?.manifest.facts).toContainEqual(
+      expect.objectContaining({ kind: "relation", display: "no spending recorded", required: true }),
+    );
+    expect(built?.manifest.facts).toContainEqual(
+      expect.objectContaining({ kind: "money", display: "₦0 total", required: true }),
+    );
+    expect(built?.manifest.facts.some((fact) => fact.kind === "category")).toBe(false);
+  });
+
   it("sets moneyFactId for an expense breakdown and flags the total fact", () => {
     const query: AssistantQuery = { intent: "expenseBreakdown", category: null, period: { kind: "thisMonth" } };
     const built = factsFor(query, metricsFor({

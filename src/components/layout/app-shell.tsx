@@ -73,7 +73,8 @@ export function AppShell({
             click away from anywhere in the app, including demo mode. */}
         <footer className="border-t border-border px-4 py-3 sm:px-6 print:hidden">
           <p className="text-xs text-muted">
-            © {new Date().getFullYear()}{" "}{DATA_CONTROLLER} ·{" "}
+            <span>{`© ${new Date().getFullYear()} ${DATA_CONTROLLER}`}</span>
+            {" · "}
             <Link
               href={HELP_PATH}
               className="underline-offset-4 hover:text-foreground hover:underline"

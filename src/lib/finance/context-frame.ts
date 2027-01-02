@@ -40,6 +40,9 @@ import {
   type FollowUpAnalysis,
   type HypotheticalGoal,
 } from "@/lib/ask/understanding";
+import { shiftRangeBack } from "@/lib/finance/period-range";
+
+export { shiftRangeBack } from "@/lib/finance/period-range";
 
 /* ------------------------------------------------------------
  * Frame model
@@ -440,17 +443,6 @@ export function goalOfIntent(query: AssistantQuery): HypotheticalGoal | null {
     default:
       return null;
   }
-}
-
-/** Shift an inclusive [from, to] range one full span back (prior period). */
-export function shiftRangeBack(from: string, to: string): [string, string] {
-  const start = new Date(`${from}T00:00:00.000Z`);
-  const end = new Date(`${to}T00:00:00.000Z`);
-  const lengthMs = Math.max(end.getTime() - start.getTime(), 0);
-  const priorEnd = new Date(start.getTime() - 1);
-  const priorStart = new Date(priorEnd.getTime() - lengthMs);
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  return [iso(priorStart), iso(priorEnd)];
 }
 
 /**

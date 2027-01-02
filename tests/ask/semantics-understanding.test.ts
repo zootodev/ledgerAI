@@ -211,6 +211,7 @@ describe("follow-up detection (analyzeFollowUp)", () => {
 
   it("flags a prior-window reference without a period token", () => {
     expect(analyzeFollowUp("What about before?", NOW)).toEqual({ kind: "priorPeriod" });
+    expect(analyzeFollowUp("What about the month before?", NOW)).toEqual({ kind: "priorPeriod" });
     expect(analyzeFollowUp("How about earlier?", NOW)).toEqual({ kind: "priorPeriod" });
     // Naming a metric keeps the turn self-standing.
     expect(analyzeFollowUp("What about my profit before?", NOW)).toEqual({ kind: "none" });
@@ -649,7 +650,7 @@ describe("new narrations (answerFromMetrics)", () => {
       NOW,
     );
     expect(single.text).toBe(
-      "Compared to May 2–May 31, 2026, your income went from ₦400,000 to ₦1,000,000 (+150%).",
+      "Compared to May 2026, your income went from ₦400,000 to ₦1,000,000 (+150%).",
     );
 
     const whole = answerFromMetrics(
@@ -658,7 +659,7 @@ describe("new narrations (answerFromMetrics)", () => {
       "NGN",
       NOW,
     );
-    expect(whole.text).toContain("Compared to May 2–May 31, 2026");
+    expect(whole.text).toContain("Compared to May 2026");
     expect(whole.text).toContain("revenue went from ₦400,000 to ₦1,000,000 (+150%)");
     expect(whole.text).toContain("expenses went from ₦300,000 to ₦600,000 (+100%)");
     expect(whole.text).toContain("profit went from ₦100,000 to ₦400,000 (+300%)");

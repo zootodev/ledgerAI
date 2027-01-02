@@ -32,6 +32,7 @@ import type {
   SemanticQuestion,
 } from "@/lib/ask/semantics";
 import { countPhrase } from "@/lib/utils/pluralise";
+import { shiftRangeBack } from "@/lib/finance/period-range";
 
 export type AssistantIntent =
   | "balance"
@@ -424,32 +425,12 @@ export function priorPeriodLabel(
   period: AssistantQuery["period"],
   now: Date,
 ): string | null {
-  const y = now.getUTCFullYear();
-  const m = now.getUTCMonth();
-  switch (period.kind) {
-    case "allTime":
-      return null;
-    case "thisYear":
-      return `${y - 1}`;
-    case "lastYear":
-      return `${y - 2}`;
-    case "thisMonth": {
-      const [pm, py] = shiftMonths(m, y, -1);
-      return monthLabel(pm, py);
-    }
-    case "lastMonth": {
-      const [pm, py] = shiftMonths(m, y, -2);
-      return monthLabel(pm, py);
-    }
-    case "month": {
-      const [pm, py] = shiftMonths(period.month, period.year, -1);
-      return monthLabel(pm, py);
-    }
-    case "recent":
-      return `the ${period.days} days before`;
-    case "custom":
-      return null;
-  }
+  if (period.kind === "allTime") return null;
+  if (period.kind === "recent") return `the ${period.days} days before`;
+  const current = resolvePeriod(period, now);
+  if (!current.from || !current.to) return null;
+  const [from, to] = shiftRangeBack(current.from, current.to);
+  return rangeLabel(from, to);
 }
 
 /** Human label for exactly the verified range, including partial windows. */
@@ -464,6 +445,24 @@ export function rangeLabel(from: string, to: string): string {
   if (startYear === endYear && startMonth === endMonth && start.getUTCDate() === 1 && end.getUTCDate() === monthEnd) {
     return monthLabel(startMonth, startYear);
   }
+  if (
+    startMonth === 0 &&
+    start.getUTCDate() === 1 &&
+    endMonth === 11 &&
+    end.getUTCDate() === 31 &&
+    startYear === endYear
+  ) {
+    return `${startYear}`;
+  }
+  if (
+    start.getUTCDate() === 1 &&
+    startMonth % 3 === 0 &&
+    endYear === startYear &&
+    endMonth === startMonth + 2 &&
+    end.getUTCDate() === new Date(Date.UTC(endYear, endMonth + 1, 0)).getUTCDate()
+  ) {
+    return `Q${startMonth / 3 + 1} ${startYear}`;
+  }
   const startPart = `${MONTH_NAMES[startMonth]} ${start.getUTCDate()}`;
   const endPart = `${MONTH_NAMES[endMonth]} ${end.getUTCDate()}`;
   return startYear === endYear
@@ -476,12 +475,8 @@ export function comparisonPeriodLabel(query: AssistantQuery, now: Date): string 
   if (query.comparisonPeriod) return resolvePeriod(query.comparisonPeriod, now).label;
   const current = resolvePeriod(query.period, now);
   if (!current.from || !current.to) return null;
-  const start = new Date(`${current.from}T00:00:00.000Z`);
-  const end = new Date(`${current.to}T00:00:00.000Z`);
-  const span = Math.max(end.getTime() - start.getTime(), 0);
-  const priorEnd = new Date(start.getTime() - 1);
-  const priorStart = new Date(priorEnd.getTime() - span);
-  return rangeLabel(priorStart.toISOString().slice(0, 10), priorEnd.toISOString().slice(0, 10));
+  const [from, to] = shiftRangeBack(current.from, current.to);
+  return rangeLabel(from, to);
 }
 
 /* ------------------------------------------------------------
@@ -515,7 +510,12 @@ export function answerFromMetrics(
     case "income": {
       if (noActivity(metrics.summary)) return insufficient();
       const tail = metrics.priorSummary
-        ? deltaTail(metrics.summary.revenue, metrics.priorSummary.revenue, money)
+        ? deltaTail(
+            metrics.summary.revenue,
+            metrics.priorSummary.revenue,
+            money,
+            priorPeriodLabel(query.period, now),
+          )
         : "";
       return {
         kind: "answer",
@@ -525,9 +525,14 @@ export function answerFromMetrics(
     }
 
     case "expenses": {
-      if (noActivity(metrics.summary)) return insufficient();
+      if (metrics.summary.expenses === 0) return noSpending(period.label, money);
       const tail = metrics.priorSummary
-        ? deltaTail(metrics.summary.expenses, metrics.priorSummary.expenses, money)
+        ? deltaTail(
+            metrics.summary.expenses,
+            metrics.priorSummary.expenses,
+            money,
+            priorPeriodLabel(query.period, now),
+          )
         : "";
       return {
         kind: "answer",
@@ -567,7 +572,11 @@ export function answerFromMetrics(
 
     case "topCategory": {
       const top = metrics.categoryTotals[0];
-      if (!top || top.amount <= 0) return insufficient();
+      if (!top || top.amount <= 0) {
+        return metrics.summary.expenses === 0
+          ? noSpending(period.label, money)
+          : insufficient();
+      }
       const share =
         metrics.summary.expenses > 0
           ? (top.amount / metrics.summary.expenses) * 100
@@ -583,7 +592,11 @@ export function answerFromMetrics(
       // Category totals are pre-filtered to categories with actual activity,
       // but never trust a borderline value: ignore anything <= 0 here too.
       const active = metrics.categoryTotals.filter((c) => c.amount > 0);
-      if (active.length === 0) return insufficient();
+      if (active.length === 0) {
+        return metrics.summary.expenses === 0
+          ? noSpending(period.label, money)
+          : insufficient();
+      }
       const least = Math.min(...active.map((c) => c.amount));
       // Ties are listed deterministically (alphabetical) — never pick one
       // arbitrarily just because groupBy returned rows in some order.
@@ -605,7 +618,7 @@ export function answerFromMetrics(
       const total = metrics.categoryTotals.find(
         (c) => c.categoryName.toLowerCase() === target?.toLowerCase(),
       ) ?? { categoryName: target ?? "Other", amount: 0, priorAmount: 0 };
-      if (noActivity(metrics.summary) && total.amount === 0) return insufficient();
+      if (metrics.summary.expenses === 0) return noSpending(period.label, money);
 
       if (total.amount === 0) {
         return {
@@ -615,7 +628,7 @@ export function answerFromMetrics(
         };
       }
       const tail = metrics.priorSummary
-        ? categoryDeltaTail(total, money)
+        ? categoryDeltaTail(total, money, priorPeriodLabel(query.period, now))
         : "";
       return {
         kind: "answer",
@@ -632,6 +645,7 @@ export function answerFromMetrics(
     case "categoryShare": {
       const target = query.category;
       const active = metrics.categoryTotals.filter((c) => c.amount > 0);
+      if (metrics.summary.expenses === 0) return noSpending(period.label, money);
       const total =
         metrics.summary.expenses > 0
           ? round(metrics.summary.expenses, 2)
@@ -653,7 +667,9 @@ export function answerFromMetrics(
           data: { categoryName: target, amount: 0, shareOfExpenses: share, period: period.label },
         };
       }
-      const tail = metrics.priorSummary ? categoryDeltaTail(targetTotal, money) : "";
+      const tail = metrics.priorSummary
+        ? categoryDeltaTail(targetTotal, money, priorPeriodLabel(query.period, now))
+        : "";
       return {
         kind: "answer",
         text: `Spending on ${lower(target)} in ${period.label} was ${money(amount)}, ${formatPercent(share)} of ${period.label} spending.${tail}`,
@@ -697,7 +713,7 @@ export function answerFromMetrics(
       if (metrics.priorSummary) {
         const delta = percentChange(revenue, metrics.priorSummary.revenue);
         if (delta !== null) {
-          text += ` Revenue ${delta > 0 ? "rose" : "fell"} ${formatSignedPercent(delta)} vs the prior period (${money(revenue)} now vs ${money(metrics.priorSummary.revenue)} before).`;
+          text += ` Revenue ${delta > 0 ? "rose" : "fell"} ${formatSignedPercent(delta)} vs ${priorPeriodLabel(query.period, now) ?? "the prior period"} (${money(revenue)} now vs ${money(metrics.priorSummary.revenue)} before).`;
         }
       }
       return {
@@ -719,7 +735,11 @@ export function answerFromMetrics(
 
     case "expenseBreakdown": {
       const active = metrics.categoryTotals.filter((c) => c.amount > 0);
-      if (active.length === 0) return insufficient();
+      if (active.length === 0) {
+        return metrics.summary.expenses === 0
+          ? noSpending(period.label, money)
+          : insufficient();
+      }
       const computedTotal =
         metrics.summary.expenses > 0
           ? metrics.summary.expenses
@@ -762,7 +782,11 @@ export function answerFromMetrics(
 
     case "spendingDistribution": {
       const active = metrics.categoryTotals.filter((c) => c.amount > 0);
-      if (active.length === 0) return insufficient();
+      if (active.length === 0) {
+        return metrics.summary.expenses === 0
+          ? noSpending(period.label, money)
+          : insufficient();
+      }
       const total =
         metrics.summary.expenses > 0
           ? round(metrics.summary.expenses, 2)
@@ -1134,6 +1158,14 @@ function insufficient(): AssistantAnswer {
   return { kind: "insufficient", text: INSUFFICIENT_ANSWER, data: {} };
 }
 
+function noSpending(periodLabel: string, money: (value: number) => string): AssistantAnswer {
+  return {
+    kind: "answer",
+    text: `No spending recorded in ${periodLabel} (${money(0)}).`,
+    data: { expenses: 0, period: periodLabel },
+  };
+}
+
 function noActivity(s: PeriodSummary): boolean {
   return s.revenue === 0 && s.expenses === 0 && s.transfers === 0;
 }
@@ -1143,18 +1175,20 @@ function deltaTail(
   current: number,
   prior: number,
   money: (v: number) => string,
+  priorLabel: string | null,
 ): string {
   const delta = percentChange(current, prior);
   if (delta === null) return "";
-  return ` That's ${formatSignedPercent(delta)} vs the prior period (${money(current)} now vs ${money(prior)} before).`;
+  return ` That's ${formatSignedPercent(delta)} vs ${priorLabel ?? "the prior period"} (${money(current)} now vs ${money(prior)} before).`;
 }
 
 /** Category-flavoured version of deltaTail mirroring its wording. */
 function categoryDeltaTail(
   total: AssistantCategorySpend,
   money: (v: number) => string,
+  priorLabel: string | null,
 ): string {
-  return deltaTail(total.amount, total.priorAmount, money);
+  return deltaTail(total.amount, total.priorAmount, money, priorLabel);
 }
 
 function shiftMonths(month: number, year: number, offset: number): [number, number] {

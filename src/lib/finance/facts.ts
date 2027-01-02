@@ -14,7 +14,13 @@ import {
   type FinancialFact,
   type NarrationManifest,
 } from "@/lib/ask/contracts";
-import { resolvePeriod, type AssistantMetrics, type AssistantQuery } from "@/lib/finance/assistant";
+import {
+  comparisonPeriodLabel,
+  priorPeriodLabel,
+  resolvePeriod,
+  type AssistantMetrics,
+  type AssistantQuery,
+} from "@/lib/finance/assistant";
 import { percentChange, round } from "@/lib/finance/engine";
 import {
   complementDistribution,
@@ -116,7 +122,7 @@ export function buildFactManifest(input: FactManifestInput): BuiltFactManifest |
     case "income":
       add("money", money(metrics.summary.revenue), true);
       if (metrics.priorSummary) {
-        const priorLabel = periodAgoLabel(query, now);
+        const priorLabel = priorPeriodLabel(query.period, now);
         add("relation", `prior ${priorLabel}: ${money(metrics.priorSummary.revenue)}`, true);
         addDeltaRelation(add, priorLabel, metrics.summary.revenue, metrics.priorSummary.revenue);
       }
@@ -124,8 +130,11 @@ export function buildFactManifest(input: FactManifestInput): BuiltFactManifest |
 
     case "expenses":
       add("money", money(metrics.summary.expenses), true);
+      if (metrics.summary.expenses === 0) {
+        add("relation", "no spending recorded", true);
+      }
       if (metrics.priorSummary) {
-        const priorLabel = periodAgoLabel(query, now);
+        const priorLabel = priorPeriodLabel(query.period, now);
         add("relation", `prior ${priorLabel}: ${money(metrics.priorSummary.expenses)}`, true);
         addDeltaRelation(add, priorLabel, metrics.summary.expenses, metrics.priorSummary.expenses);
       }
@@ -151,7 +160,11 @@ export function buildFactManifest(input: FactManifestInput): BuiltFactManifest |
 
     case "topCategory": {
       const top = metrics.categoryTotals[0];
-      if (!top || top.amount <= 0) return null;
+      if (!top || top.amount <= 0) {
+        add("relation", "no spending recorded", true);
+        add("money", money(0), true);
+        break;
+      }
       add("category", top.categoryName, true);
       add("money", money(top.amount), true);
       const share =
@@ -162,7 +175,11 @@ export function buildFactManifest(input: FactManifestInput): BuiltFactManifest |
 
     case "lowestCategory": {
       const active = metrics.categoryTotals.filter((c) => c.amount > 0);
-      if (active.length === 0) return null;
+      if (active.length === 0) {
+        add("relation", "no spending recorded", true);
+        add("money", money(0), true);
+        break;
+      }
       const least = Math.min(...active.map((c) => c.amount));
       const tied = active.filter((c) => c.amount === least).map((c) => c.categoryName).sort();
       add("category", tied.join(", "), true);
@@ -173,13 +190,16 @@ export function buildFactManifest(input: FactManifestInput): BuiltFactManifest |
     case "categorySpend":
       add("category", query.category ?? "all", true);
       {
+        if (metrics.summary.expenses === 0) {
+          add("relation", "no spending recorded", true);
+        }
         const total =
           metrics.categoryTotals.find(
             (c) => c.categoryName.toLowerCase() === query.category?.toLowerCase(),
           ) ?? null;
         add("money", money(total?.amount ?? 0), true);
         if (metrics.priorSummary && total && total.priorAmount >= 0) {
-          const priorLabel = periodAgoLabel(query, now);
+          const priorLabel = priorPeriodLabel(query.period, now);
           add("money", `prior ${priorLabel}: ${money(total.priorAmount)}`, true);
           addDeltaRelation(add, priorLabel, total.amount, total.priorAmount);
         }
@@ -192,6 +212,12 @@ export function buildFactManifest(input: FactManifestInput): BuiltFactManifest |
     // NEVER the prior-period change — the delta, when present, is a separate
     // non-required relation so the narrator may not swap one for the other.
     case "categoryShare":
+      if (metrics.summary.expenses === 0) {
+        add("relation", "no spending recorded", true);
+        add("money", money(0), true);
+        add("percent", formatFactPercent(0), true);
+        break;
+      }
       add("category", query.category ?? "all", true);
       {
         const active = metrics.categoryTotals.filter((c) => c.amount > 0);
@@ -208,7 +234,7 @@ export function buildFactManifest(input: FactManifestInput): BuiltFactManifest |
         add("money", money(amount), true);
         add("percent", formatFactPercent(share), true);
         if (metrics.priorSummary) {
-          const priorLabel = periodAgoLabel(query, now);
+          const priorLabel = priorPeriodLabel(query.period, now);
           const totalRow = metrics.categoryTotals.find(
             (c) => c.categoryName.toLowerCase() === query.category?.toLowerCase(),
           );
@@ -250,7 +276,7 @@ export function buildFactManifest(input: FactManifestInput): BuiltFactManifest |
         add("money", `after ${money(Math.max(shifted, 0))}`, true);
       }
       if (metrics.priorSummary) {
-        const priorLabel = periodAgoLabel(query, now);
+        const priorLabel = priorPeriodLabel(query.period, now);
         add("relation", `prior net profit ${money(metrics.priorSummary.netProfit)}`, false);
         addDeltaRelation(add, priorLabel, metrics.summary.revenue, metrics.priorSummary.revenue);
       }
@@ -259,7 +285,13 @@ export function buildFactManifest(input: FactManifestInput): BuiltFactManifest |
 
     case "expenseBreakdown": {
       const active = metrics.categoryTotals.filter((c) => c.amount > 0);
-      if (active.length === 0) return null;
+      if (active.length === 0) {
+        if (metrics.summary.expenses > 0) return null;
+        add("relation", "no spending recorded", true);
+        moneyFactId = `F${n}`;
+        add("money", `${money(0)} total`, true);
+        break;
+      }
       const total =
         metrics.summary.expenses > 0
           ? metrics.summary.expenses
@@ -278,7 +310,13 @@ export function buildFactManifest(input: FactManifestInput): BuiltFactManifest |
 
     case "spendingDistribution": {
       const active = metrics.categoryTotals.filter((c) => c.amount > 0);
-      if (active.length === 0) return null;
+      if (active.length === 0) {
+        if (metrics.summary.expenses > 0) return null;
+        add("relation", "no spending recorded", true);
+        moneyFactId = `F${n}`;
+        add("money", `${money(0)} total`, true);
+        break;
+      }
       const total =
         metrics.summary.expenses > 0
           ? round(metrics.summary.expenses, 2)
@@ -345,7 +383,7 @@ export function buildFactManifest(input: FactManifestInput): BuiltFactManifest |
     case "periodComparison": {
       const prior = metrics.priorSummary;
       if (!prior) return null;
-      const priorLabel = periodAgoLabel(query, now);
+      const priorLabel = comparisonPeriodLabel(query, now);
       add("relation", `compared to ${priorLabel}`, true);
       const target = query.target ?? null;
       if (target === null) {
@@ -422,36 +460,3 @@ function targetLabel(target: ComparisonTarget): string {
 }
 
 type ComparisonTarget = "income" | "expenses" | "profit" | "balance";
-
-function periodAgoLabel(query: AssistantQuery, now: Date): string | null {
-  if (query.intent !== "periodComparison") {
-    const y = now.getUTCFullYear();
-    const m = now.getUTCMonth();
-    switch (query.period.kind) {
-      case "thisYear":
-        return `${y - 1}`;
-      case "lastYear":
-        return `${y - 2}`;
-      case "thisMonth":
-        return monthLabel((m + 11) % 12, m === 0 ? y - 1 : y);
-      case "lastMonth":
-        return monthLabel((m + 10) % 12, m <= 1 ? y - 1 : y);
-      case "month":
-        return monthLabel((query.period.month + 11) % 12, query.period.month === 0 ? query.period.year - 1 : query.period.year);
-      case "recent":
-        return "the period before";
-      default:
-        return null;
-    }
-  }
-  return null;
-}
-
-const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-] as const;
-
-function monthLabel(month: number, year: number): string {
-  return `${MONTH_NAMES[Math.min(Math.max(month, 0), 11)]} ${year}`;
-}

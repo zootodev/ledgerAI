@@ -352,8 +352,7 @@ export const categoryDistributionResultSchema = z
             share: z.number().finite().nonnegative().max(100),
           })
           .strict(),
-      )
-      .min(1),
+      ),
   })
   .strict();
 

@@ -412,6 +412,7 @@ export function isBareReference(text: string): boolean {
   // category keywords can false-positive on function words ("change" inside
   // "what did that change?" maps to Banking; "that"/"it" are never categories).
   if (/(what|how)\s+about\s+(that|it|this|then|before|earlier|previously|prior)\b/.test(text)) return true;
+  if (/(what|how)\s+about\s+(the\s+)?(month|quarter|year)\s+before\b/.test(text)) return true;
   if (/(what|how)\s+about\s+(the\s+)?(all time|overall|to date|in total|this month|this year)\b/.test(text)) return true;
   if (/(what|how)\s+about\s+(the\s+)?(last|previous|prior|past)\s+(month|year|week|quarter)\b/.test(text)) return true;
   if (/\b(what|how)\s+(did|does|would|will)\s+(that|it|this)\s+/.test(text)) return true;
@@ -942,7 +943,7 @@ export function analyzeFollowUp(question: string, now: Date): FollowUpAnalysis {
   // Prior-window reference: no period token, but explicitly asks for earlier.
   if (
     !hasMetricOrSubject(text) &&
-    /(what|how)\s+about\s+(before|earlier|previously|prior)\b/.test(text)
+    /(what|how)\s+about\s+(?:(?:before|earlier|previously|prior)\b|(?:the\s+)?(?:month|quarter|year)\s+before\b)/.test(text)
   ) {
     return { kind: "priorPeriod" };
   }

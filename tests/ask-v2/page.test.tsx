@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({
   notFound: mocks.notFound,
 }));
 
-import AskV2Page from "@/app/ask-v2/page";
+import AskV2Page, { metadata } from "@/app/ask-v2/page";
 import { AskV2Chat } from "@/components/ask-v2/ask-v2-chat";
 
 const ENV_KEYS = [
@@ -69,6 +69,10 @@ afterEach(() => {
 });
 
 describe("AskV2Page", () => {
+  it("uses the Ask title under the root LedgerAI metadata template", () => {
+    expect(metadata.title).toBe("Ask");
+  });
+
   it("renders Ask with the verified session and current daily quota", async () => {
     const page = await AskV2Page();
 

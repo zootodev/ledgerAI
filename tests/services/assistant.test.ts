@@ -145,12 +145,13 @@ describe("getAssistantAnswer (service pipeline)", () => {
     expect(answer.text.length).toBeGreaterThan(0);
   });
 
-  it("returns insufficient when the window has no data", async () => {
+  it("reports zero spending when the window has no data", async () => {
     mockPrisma.transaction.groupBy
       .mockResolvedValueOnce([]) // current
       .mockResolvedValueOnce([]); // prior
     const answer = await getAssistantAnswer("How much did I spend?", NOW);
-    expect(answer.kind).toBe("insufficient");
+    expect(answer.kind).toBe("answer");
+    expect(answer.text).toBe("No spending recorded in August 2026 (₦0).");
   });
 
   it("rethrows unexpected service failures for the caller to handle", async () => {

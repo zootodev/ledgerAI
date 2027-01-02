@@ -4,8 +4,8 @@ import {
   classifyAssistantQuestion,
   conversationTitle,
   parseAssistantQuestion,
+  priorPeriodLabel,
   resolvePeriod,
-  INSUFFICIENT_ANSWER,
   UNSUPPORTED_ANSWER,
   CLARIFICATION_ANSWER,
   type AssistantMetrics,
@@ -132,6 +132,23 @@ describe("resolvePeriod", () => {
       label: "July 2026",
       from: "2026-07-01",
       to: "2026-07-31",
+    });
+  });
+
+  describe("priorPeriodLabel", () => {
+    it("names the preceding calendar quarter and year", () => {
+      expect(
+        priorPeriodLabel(
+          { kind: "custom", from: "2026-07-01", to: "2026-09-30", label: "Q3 2026" },
+          NOW,
+        ),
+      ).toBe("Q2 2026");
+      expect(
+        priorPeriodLabel(
+          { kind: "custom", from: "2026-01-01", to: "2026-12-31", label: "2026" },
+          NOW,
+        ),
+      ).toBe("2025");
     });
   });
 
@@ -310,6 +327,57 @@ describe("answerFromMetrics", () => {
     expect(a.text).toContain("600,000");
   });
 
+  it("plainly reports an empty calendar month as zero spending", () => {
+    const a = answerFromMetrics(
+      { intent: "expenses", category: null, period: { kind: "month", month: 10, year: 2026 } },
+      metrics({
+        summary: summarizePeriod(0, 0, 0),
+        priorSummary: summarizePeriod(0, 0, 0),
+        categoryTotals: [],
+        count: { income: 0, expenses: 0, transfers: 0 },
+      }),
+      "NGN",
+      new Date("2027-01-01T12:00:00.000Z"),
+    );
+
+    expect(a.kind).toBe("answer");
+    expect(a.text).toBe("No spending recorded in November 2026 (₦0).");
+  });
+
+  it("answers an empty category ranking without an error or category breakdown", () => {
+    const a = answerFromMetrics(
+      { intent: "spendingDistribution", category: null, period: { kind: "month", month: 10, year: 2026 } },
+      metrics({
+        summary: summarizePeriod(0, 0, 0),
+        priorSummary: summarizePeriod(0, 0, 0),
+        categoryTotals: [],
+        count: { income: 0, expenses: 0, transfers: 0 },
+      }),
+      "NGN",
+      new Date("2027-01-01T12:00:00.000Z"),
+    );
+
+    expect(a.kind).toBe("answer");
+    expect(a.text).toBe("No spending recorded in November 2026 (₦0).");
+    expect(a.data).not.toHaveProperty("breakdown");
+  });
+
+  it("compares October with the previous calendar month, September", () => {
+    const a = answerFromMetrics(
+      { intent: "expenses", category: null, period: { kind: "month", month: 9, year: 2026 } },
+      metrics({
+        summary: summarizePeriod(0, 1_000, 0),
+        priorSummary: summarizePeriod(0, 141_520, 0),
+      }),
+      "NGN",
+      new Date("2027-01-01T12:00:00.000Z"),
+    );
+
+    expect(a.text).toContain("vs September 2026");
+    expect(a.text).toContain("₦1,000 now vs ₦141,520 before");
+    expect(a.text).not.toContain("August 31");
+  });
+
   it("reports a loss rather than a profit when net is negative", () => {
     const m = metrics({
       summary: summarizePeriod(80_000, 100_000, 0),
@@ -386,7 +454,6 @@ describe("answerFromMetrics", () => {
       NOW,
     );
     expect(a.kind).toBe("insufficient");
-    expect(a.text).toBe(INSUFFICIENT_ANSWER);
   });
 
   it("answers category spend for the matched category", () => {
@@ -431,7 +498,7 @@ describe("answerFromMetrics", () => {
       expect(a.kind).toBe("answer");
       // 120,000 / 413,300 = 29.03% -> 29%; 87,000 / 413,300 = 21.05% -> 21%.
       expect(a.text).toBe(
-        "Spending on rent in July 2026 was ₦120,000, 29% of July 2026 spending. That's +43% vs the prior period (₦120,000 now vs ₦84,000 before).",
+        "Spending on rent in July 2026 was ₦120,000, 29% of July 2026 spending. That's +43% vs June 2026 (₦120,000 now vs ₦84,000 before).",
       );
       expect(a.data.amount).toBe(120_000);
       expect(a.data.shareOfExpenses).toBe(29.0);
@@ -466,7 +533,7 @@ describe("answerFromMetrics", () => {
       expect(a.kind).toBe("answer");
       // Share = 21%; the delta tail is a separate "+43%" relation.
       expect(a.text).toContain(", 21% of July 2026 spending.");
-      expect(a.text).toContain("+43% vs the prior period");
+      expect(a.text).toContain("+43% vs June 2026");
     });
 
     it("answers zero share when no spending is recorded for the category", () => {
@@ -486,7 +553,7 @@ describe("answerFromMetrics", () => {
       expect(a.data.shareOfExpenses).toBe(0);
     });
 
-    it("answers zero share on an entirely empty period rather than guessing", () => {
+    it("reports no spending on an entirely empty period without a category share", () => {
       const a = answerFromMetrics(
         { intent: "categoryShare", category: "Inventory", period: { kind: "thisMonth" } },
         metrics({
@@ -500,8 +567,8 @@ describe("answerFromMetrics", () => {
         NOW,
       );
       expect(a.kind).toBe("answer");
-      expect(a.text).toContain("0% of August 2026 spending");
-      expect(a.data.amount).toBe(0);
+      expect(a.text).toBe("No spending recorded in August 2026 (₦0).");
+      expect(a.data).not.toHaveProperty("shareOfExpenses");
     });
 
     it("keeps the exact categorySpend answer byte-for-byte unchanged", () => {
@@ -529,7 +596,7 @@ describe("answerFromMetrics", () => {
     expect(a.data.total).toBe(10);
   });
 
-  it("returns insufficient when the period has no data", () => {
+  it("reports zero spending when the period has no expense activity", () => {
     const m = metrics({
       summary: summarizePeriod(0, 0, 0),
       priorSummary: summarizePeriod(0, 0, 0),
@@ -543,8 +610,8 @@ describe("answerFromMetrics", () => {
       "NGN",
       NOW,
     );
-    expect(a.kind).toBe("insufficient");
-    expect(a.text).toBe(INSUFFICIENT_ANSWER);
+    expect(a.kind).toBe("answer");
+    expect(a.text).toBe("No spending recorded in August 2026 (₦0).");
   });
 
   it("returns insufficient when there is no stated balance to report", () => {

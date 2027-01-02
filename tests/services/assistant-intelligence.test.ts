@@ -186,7 +186,7 @@ describe("lowest expense category (service pipeline)", () => {
     expect(mockPrisma.transaction.groupBy.mock.calls).toHaveLength(2); // types + categories only
   });
 
-  it("returns insufficient when the window has no active expense categories", async () => {
+  it("reports zero spending when the window has no active expense categories", async () => {
     mockPrisma.transaction.groupBy
       .mockResolvedValueOnce([]) // current types
       .mockResolvedValueOnce([]) // prior types
@@ -198,7 +198,8 @@ describe("lowest expense category (service pipeline)", () => {
       "Which category did I spend the least on?",
       NOW,
     );
-    expect(answer.kind).toBe("insufficient");
+    expect(answer.kind).toBe("answer");
+    expect(answer.text).toBe("No spending recorded in August 2026 (₦0).");
   });
 });
 

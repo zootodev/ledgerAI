@@ -199,6 +199,36 @@ describe("executePlan", () => {
     }
   });
 
+  it("returns a verified zero-spend breakdown for an empty month", async () => {
+    const groupBy = vi.fn().mockResolvedValue([]);
+    const prisma = {
+      transaction: { groupBy },
+      category: { findMany: vi.fn().mockResolvedValue([]) },
+    };
+    const outcome = await executePlan(
+      ctxWith(prisma),
+      answerPlan({
+        query: {
+          intent: "spendingDistribution",
+          category: null,
+          period: { kind: "month", month: 10, year: 2026 },
+        },
+        toolKeys: ["summary.get", "categories.listSpending", "categories.distribution"],
+      }),
+    );
+
+    expect(outcome.kind).toBe("answer");
+    if (outcome.kind === "answer") {
+      expect(outcome.answer.text).toBe("No spending recorded in November 2026 (₦0).");
+      expect(outcome.answer.data).not.toHaveProperty("breakdown");
+      expect(outcome.toolResults["categories.distribution"]).toMatchObject({
+        total: 0,
+        breakdown: [],
+      });
+    }
+    expect(groupBy).toHaveBeenCalledTimes(4);
+  });
+
   it("computes a period comparison deltas from verified figures", async () => {
     const groupBy = vi
       .fn()
@@ -270,7 +300,7 @@ describe("executePlan", () => {
     expect(priorWhere.date.lte).toEqual(new Date("2026-07-31T23:59:59.999Z"));
   });
 
-  it("uses the explicit comparison period instead of shiftRangeBack, and keeps shiftRangeBack as the absent-comparison fallback", async () => {
+  it("uses the explicit comparison period and the preceding calendar month as fallback", async () => {
     const basePeriod = { kind: "month", month: 5, year: 2026 } as const;
 
     const explicitGroupBy = vi
@@ -311,7 +341,30 @@ describe("executePlan", () => {
       }),
     );
     const fallbackPriorWhere = fallbackGroupBy.mock.calls[1][0].where;
-    expect(fallbackPriorWhere.date.gte).toEqual(new Date("2026-05-02T00:00:00.000Z"));
+    expect(fallbackPriorWhere.date.gte).toEqual(new Date("2026-05-01T00:00:00.000Z"));
     expect(fallbackPriorWhere.date.lte).toEqual(new Date("2026-05-31T23:59:59.999Z"));
+
+    const octoberGroupBy = vi
+      .fn()
+      .mockResolvedValueOnce([typeGroup("expense", 1_000)])
+      .mockResolvedValueOnce([typeGroup("expense", 141_520)]);
+    await executePlan(
+      ctxWith({
+        transaction: { groupBy: octoberGroupBy },
+        category: { findMany: vi.fn() },
+      }),
+      answerPlan({
+        query: {
+          intent: "periodComparison",
+          target: "expenses",
+          category: null,
+          period: { kind: "month", month: 9, year: 2026 },
+        },
+        toolKeys: ["period.compare"],
+      }),
+    );
+    const octoberPriorWhere = octoberGroupBy.mock.calls[1][0].where;
+    expect(octoberPriorWhere.date.gte).toEqual(new Date("2026-09-01T00:00:00.000Z"));
+    expect(octoberPriorWhere.date.lte).toEqual(new Date("2026-09-30T23:59:59.999Z"));
   });
 });
