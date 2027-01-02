@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useToast } from "@/components/ui/use-toast";
 import {
   createAccountAction,
   updateAccountAction,
@@ -29,6 +30,7 @@ export interface AccountsManagerProps {
 
 export function AccountsManager({ accounts, currency }: AccountsManagerProps) {
   const router = useRouter();
+  const toast = useToast();
   const [formOpen, setFormOpen] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState<AccountServiceData | null>(null);
@@ -50,7 +52,11 @@ export function AccountsManager({ accounts, currency }: AccountsManagerProps) {
     if (!deleting) return;
     const fd = new FormData();
     fd.set("id", deleting.id);
-    await deleteAccountAction(fd);
+    const result = await deleteAccountAction(fd);
+    if (result?.reason === "demo") {
+      toast.error({ title: "Delete failed", description: result.error });
+      return;
+    }
     setDeleting(null);
     router.refresh();
   };

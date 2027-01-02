@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { assertNotDemo } from "@/lib/auth/demo";
+import { demoGuardResult } from "@/lib/auth/demo";
 import { getAppBaseUrl } from "@/lib/auth/app-url";
 import { parseEmailOtpType } from "@/lib/auth/email-otp";
 import { resolvePostVerificationTarget } from "@/lib/auth/post-auth";
@@ -24,8 +24,11 @@ function asString(value: FormDataEntryValue | null): string | null {
  * `type` must be a known Supabase OTP type and `next` is re-checked on the
  * server before it is ever used as a redirect target.
  */
-export async function confirmEmailAction(formData: FormData): Promise<void> {
-  await assertNotDemo();
+export async function confirmEmailAction(
+  formData: FormData,
+): Promise<void> {
+  const demo = await demoGuardResult();
+  if (demo) return;
   const tokenHash = asString(formData.get("token_hash"));
   const type = parseEmailOtpType(asString(formData.get("type")));
   const rawNext = asString(formData.get("next"));

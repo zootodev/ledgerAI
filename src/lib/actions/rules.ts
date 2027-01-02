@@ -1,5 +1,6 @@
 "use server";
 
+import { demoGuardResult } from "@/lib/auth/demo";
 import { requireWritableAuthContext } from "@/lib/services/auth-context";
 
 import { revalidatePath } from "next/cache";
@@ -19,6 +20,8 @@ export async function getCategoryRulesAction(): Promise<CategoryRuleDto[]> {
 export async function deleteCategoryRuleAction(
   formData: FormData,
 ): Promise<{ ok?: boolean; error?: string }> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   try {

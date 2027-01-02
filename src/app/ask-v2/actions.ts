@@ -47,7 +47,7 @@ import {
   type AskV2TraceResultKind,
 } from "@/lib/observability/ask-v2-trace";
 import { isAskV2Available } from "@/lib/ask-v2/config";
-import { assertNotDemo } from "@/lib/auth/demo";
+import { DEMO_UNAVAILABLE_MESSAGE, demoGuardResult } from "@/lib/auth/demo";
 import { requireAuthContext } from "@/lib/services/auth-context";
 import {
   persistAssistantExchange,
@@ -139,6 +139,16 @@ function traceNarrationResultKind(narration: NarratedAnswer): AskV2TraceResultKi
     case "not_attempted":
       return "answer";
   }
+}
+
+/** Non-throwing demo refusal: the usual demo notice, no telemetry/persistence. */
+function demoResponse(): AskV2Response {
+  return {
+    disposition: "unsupported",
+    reason: "demo",
+    text: DEMO_UNAVAILABLE_MESSAGE,
+    conversationId: null,
+  };
 }
 
 function goneResponse(): AskV2Response {
@@ -254,7 +264,8 @@ async function narrateVerifiedAnswer(input: {
  */
 export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
   // Demo sessions never reach any Ask surface, including telemetry/persistence.
-  await assertNotDemo("Ask isn’t available in the demo.");
+  const demo = await demoGuardResult();
+  if (demo) return demoResponse();
   if (!isAskV2Available()) return v2DisabledResponse();
   const auth = await requireAuthContext();
   let quota;
@@ -690,7 +701,8 @@ async function runAskV2Ask(
  */
 export async function askV2Turn(input: AskV2Request): Promise<AskV2Response> {
   // Demo sessions never reach any Ask surface, including telemetry/persistence.
-  await assertNotDemo("Ask isn’t available in the demo.");
+  const demo = await demoGuardResult();
+  if (demo) return demoResponse();
   // B-2: independent surface gate. Enforced server-side BEFORE any finance
   // execution, persistence, or telemetry runs.
   if (!isAskV2Available()) return v2DisabledResponse();

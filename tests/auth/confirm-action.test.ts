@@ -13,7 +13,8 @@ const verifyOtpMock = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 
 vi.mock("@/lib/auth/demo", () => ({
-  assertNotDemo: vi.fn(async () => undefined),
+  DEMO_UNAVAILABLE_MESSAGE: "This action isn’t available in the demo.",
+  demoGuardResult: vi.fn(async () => null),
 }));
 
 vi.mock("@/lib/auth/app-url", () => ({

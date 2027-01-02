@@ -72,7 +72,7 @@ export function LegalPage({
           >
             Contact
           </a>
-          <span className="text-muted">© {new Date().getFullYear()}{" "}LedgerAI</span>
+          <span className="text-muted">{`© ${new Date().getFullYear()} LedgerAI`}</span>
         </div>
       </footer>
     </div>

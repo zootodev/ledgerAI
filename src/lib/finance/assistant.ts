@@ -519,7 +519,7 @@ export function answerFromMetrics(
         : "";
       return {
         kind: "answer",
-        text: `Income in ${period.label} was ${money(metrics.summary.revenue)}.${tail}`,
+        text: `Income in ${period.label} was ${money(metrics.summary.revenue)}${tail}.`,
         data: { revenue: metrics.summary.revenue, period: period.label },
       };
     }
@@ -536,7 +536,7 @@ export function answerFromMetrics(
         : "";
       return {
         kind: "answer",
-        text: `Spending in ${period.label} was ${money(metrics.summary.expenses)}.${tail}`,
+        text: `Spending in ${period.label} was ${money(metrics.summary.expenses)}${tail}.`,
         data: { expenses: metrics.summary.expenses, period: period.label },
       };
     }
@@ -632,7 +632,7 @@ export function answerFromMetrics(
         : "";
       return {
         kind: "answer",
-        text: `Spending on ${lower(target)} in ${period.label} was ${money(total.amount)}.${tail}`,
+        text: `Spending on ${lower(target)} in ${period.label} was ${money(total.amount)}${tail}.`,
         data: { categoryName: target, amount: total.amount, period: period.label },
       };
     }
@@ -672,7 +672,7 @@ export function answerFromMetrics(
         : "";
       return {
         kind: "answer",
-        text: `Spending on ${lower(target)} in ${period.label} was ${money(amount)}, ${formatPercent(share)} of ${period.label} spending.${tail}`,
+        text: `Spending on ${lower(target)} in ${period.label} was ${money(amount)}, ${formatPercent(share)} of ${period.label} spending${tail}.`,
         data: { categoryName: target, amount, shareOfExpenses: share, period: period.label },
       };
     }
@@ -1170,7 +1170,11 @@ function noActivity(s: PeriodSummary): boolean {
   return s.revenue === 0 && s.expenses === 0 && s.transfers === 0;
 }
 
-/** "…, and was +x% vs the prior period (¤now vs ¤before)." */
+/**
+ * Natural-language prior-period delta: ", down 99% from September 2026",
+ * ", up 43% from June 2026", or ", unchanged from September 2026".
+ * No minus sign; a zero prior baseline has no percentage and adds no tail.
+ */
 function deltaTail(
   current: number,
   prior: number,
@@ -1179,7 +1183,13 @@ function deltaTail(
 ): string {
   const delta = percentChange(current, prior);
   if (delta === null) return "";
-  return ` That's ${formatSignedPercent(delta)} vs ${priorLabel ?? "the prior period"} (${money(current)} now vs ${money(prior)} before).`;
+  const label = priorLabel ?? "the prior period";
+  const rounded = round(Math.abs(delta), 0);
+  const direction =
+    rounded === 0
+      ? "unchanged"
+      : `${delta > 0 ? "up" : "down"} ${rounded.toLocaleString("en-NG")}%`;
+  return `, ${direction} from ${label} (${money(current)} now vs ${money(prior)} before)`;
 }
 
 /** Category-flavoured version of deltaTail mirroring its wording. */

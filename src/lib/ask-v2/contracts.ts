@@ -182,6 +182,13 @@ export type AskV2UnsupportedReason = z.infer<
   typeof askV2UnsupportedReasonSchema
 >;
 
+/** Response-only refusal reasons (the interpreter never proposes a demo reason). */
+export const askV2ResponseUnsupportedReasonSchema = z.enum([
+  "not_financial",
+  "not_supported",
+  "demo",
+]);
+
 export type AskV2PlanOutcome =
   | {
       kind: "answer";
@@ -228,7 +235,7 @@ export const askV2ResponseSchema = z.discriminatedUnion("disposition", [
   z
     .object({
       disposition: z.literal("unsupported"),
-      reason: askV2UnsupportedReasonSchema,
+      reason: askV2ResponseUnsupportedReasonSchema,
       text: z.string().min(1),
       conversationId: z.string().nullable(),
       questionsRemaining: z.number().int().min(0).max(10).optional(),

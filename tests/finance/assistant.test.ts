@@ -288,8 +288,8 @@ describe("answerFromMetrics", () => {
       "NGN",
       NOW,
     );
-    expect(summary.text).toContain("-5%");
-    expect(summary.text).not.toContain("-6%");
+    expect(summary.text).toContain("down 5% from June 2026");
+    expect(summary.text).not.toContain("down 6%");
   });
 
   it("answers a balance question from the cumulative figure", () => {
@@ -312,7 +312,7 @@ describe("answerFromMetrics", () => {
     );
     expect(a.kind).toBe("answer");
     expect(a.text).toContain("August 2026");
-    expect(a.text).toContain("+25"); // (1,000,000-800,000)/800,000 = +25%
+    expect(a.text).toContain("up 25% from July 2026"); // (1,000,000-800,000)/800,000 = +25%
     expect(a.data.revenue).toBe(1_000_000);
   });
 
@@ -373,7 +373,7 @@ describe("answerFromMetrics", () => {
       new Date("2027-01-01T12:00:00.000Z"),
     );
 
-    expect(a.text).toContain("vs September 2026");
+    expect(a.text).toContain("down 99% from September 2026");
     expect(a.text).toContain("₦1,000 now vs ₦141,520 before");
     expect(a.text).not.toContain("August 31");
   });
@@ -498,7 +498,7 @@ describe("answerFromMetrics", () => {
       expect(a.kind).toBe("answer");
       // 120,000 / 413,300 = 29.03% -> 29%; 87,000 / 413,300 = 21.05% -> 21%.
       expect(a.text).toBe(
-        "Spending on rent in July 2026 was ₦120,000, 29% of July 2026 spending. That's +43% vs June 2026 (₦120,000 now vs ₦84,000 before).",
+        "Spending on rent in July 2026 was ₦120,000, 29% of July 2026 spending, up 43% from June 2026 (₦120,000 now vs ₦84,000 before).",
       );
       expect(a.data.amount).toBe(120_000);
       expect(a.data.shareOfExpenses).toBe(29.0);
@@ -531,9 +531,9 @@ describe("answerFromMetrics", () => {
         NOW,
       );
       expect(a.kind).toBe("answer");
-      // Share = 21%; the delta tail is a separate "+43%" relation.
-      expect(a.text).toContain(", 21% of July 2026 spending.");
-      expect(a.text).toContain("+43% vs June 2026");
+      // Share = 21%; the delta tail is a separate "up 43%" relation.
+      expect(a.text).toContain(", 21% of July 2026 spending, up 43% from June 2026");
+      expect(a.text).not.toContain("+43%");
     });
 
     it("answers zero share when no spending is recorded for the category", () => {
@@ -571,7 +571,7 @@ describe("answerFromMetrics", () => {
       expect(a.data).not.toHaveProperty("shareOfExpenses");
     });
 
-    it("keeps the exact categorySpend answer byte-for-byte unchanged", () => {
+    it("appends natural delta wording to a categorySpend answer without a share", () => {
       const m = metrics();
       const spend = answerFromMetrics(
         { intent: "categorySpend", category: "Rent", period: { kind: "thisMonth" } },
@@ -579,7 +579,9 @@ describe("answerFromMetrics", () => {
         "NGN",
         NOW,
       );
-      expect(spend.text).toContain("Spending on rent in August 2026 was ₦300,000.");
+      expect(spend.text).toContain(
+        "Spending on rent in August 2026 was ₦300,000, up 7% from July 2026 (₦300,000 now vs ₦280,000 before).",
+      );
       expect(spend.text).not.toContain("% of");
     });
   });
@@ -642,6 +644,71 @@ describe("answerFromMetrics", () => {
     expect(a.text).not.toContain("Infinity");
     expect(a.text).not.toContain("%");
     expect(a.data.revenue).toBe(500_000);
+  });
+
+  it("uses natural down, up, and unchanged wording with the prior-period label", () => {
+    const down = answerFromMetrics(
+      { intent: "expenses", category: null, period: { kind: "thisMonth" } },
+      metrics({
+        summary: summarizePeriod(1_000_000, 400_000, 0),
+        priorSummary: summarizePeriod(800_000, 500_000, 0),
+      }),
+      "NGN",
+      NOW,
+    );
+    expect(down.text).toBe(
+      "Spending in August 2026 was ₦400,000, down 20% from July 2026 (₦400,000 now vs ₦500,000 before).",
+    );
+
+    const up = answerFromMetrics(
+      { intent: "income", category: null, period: { kind: "thisMonth" } },
+      metrics({
+        summary: summarizePeriod(1_250_000, 400_000, 0),
+        priorSummary: summarizePeriod(1_000_000, 500_000, 0),
+      }),
+      "NGN",
+      NOW,
+    );
+    expect(up.text).toBe(
+      "Income in August 2026 was ₦1,250,000, up 25% from July 2026 (₦1,250,000 now vs ₦1,000,000 before).",
+    );
+
+    const unchanged = answerFromMetrics(
+      { intent: "expenses", category: null, period: { kind: "thisMonth" } },
+      metrics({
+        summary: summarizePeriod(1_000_000, 500_000, 0),
+        priorSummary: summarizePeriod(800_000, 500_000, 0),
+      }),
+      "NGN",
+      NOW,
+    );
+    expect(unchanged.text).toBe(
+      "Spending in August 2026 was ₦500,000, unchanged from July 2026 (₦500,000 now vs ₦500,000 before).",
+    );
+  });
+
+  it("still reports No spending recorded for a category question in an empty month", () => {
+    const empty = metrics({
+      summary: summarizePeriod(0, 0, 0),
+      priorSummary: summarizePeriod(0, 0, 0),
+      categoryTotals: [],
+      balance: null,
+      count: { income: 0, expenses: 0, transfers: 0 },
+    });
+    const at = new Date("2027-01-01T12:00:00.000Z");
+    const period = { kind: "month", month: 10, year: 2026 } as const;
+
+    for (const intent of ["categorySpend", "categoryShare", "spendingDistribution"] as const) {
+      const a = answerFromMetrics(
+        { intent, category: intent === "spendingDistribution" ? null : "Inventory", period },
+        empty,
+        "NGN",
+        at,
+      );
+      expect(a.kind).toBe("answer");
+      expect(a.text).toBe("No spending recorded in November 2026 (₦0).");
+      expect(a.data).not.toHaveProperty("breakdown");
+    }
   });
 });
 

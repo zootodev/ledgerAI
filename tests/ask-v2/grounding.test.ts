@@ -187,7 +187,7 @@ const DELTA_MANIFEST: NarrationManifest = {
 
 /** The exact deterministic fallback sentence for the delta manifest. */
 const DELTA_DETERMINISTIC_TEXT =
-  "Spending in August 2026 was ₦379,050. That's -8% vs the prior period (₦379,050 now vs ₦413,300 before).";
+  "Spending in August 2026 was ₦379,050, down 8% from the prior period (₦379,050 now vs ₦413,300 before).";
 
 /** Spending distribution matching buildFactManifest's spendingDistribution. */
 const DISTRIBUTION_MANIFEST: NarrationManifest = {
@@ -396,7 +396,7 @@ const SHARE_MANIFEST: NarrationManifest = {
 
 /** The exact deterministic nonzero share fallback sentence (with delta tail). */
 const SHARE_DETERMINISTIC_TEXT =
-  "Spending on inventory in July 2026 was ₦87,000 — 21% of July 2026 spending. That's +43% vs the prior period (₦87,000 now vs ₦61,000 before).";
+  "Spending on inventory in July 2026 was ₦87,000 — 21% of July 2026 spending, up 43% from the prior period (₦87,000 now vs ₦61,000 before).";
 
 /** `Other` had no spending in July 2026 -> 0%. */
 const ZERO_SHARE_MANIFEST: NarrationManifest = {

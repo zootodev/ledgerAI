@@ -143,7 +143,7 @@ describe("buildFactManifest", () => {
       metrics: metricsFor({ expenses: 600_000, prior: { revenue: 1_000_000, expenses: 500_000 } }),
     });
     // deltaTail("..."): percentChange(600000, 500000) = +20% — the fallback text
-    // "That's +20% vs the prior period" must now be representable in the manifest.
+    // ", up 20% from the prior period" must now be representable in the manifest.
     expect(
       manifest.facts.some(
         (f) => f.kind === "relation" && f.required === false && f.display === "vs prior July 2026: +20%",

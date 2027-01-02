@@ -1,5 +1,6 @@
 "use server";
 
+import { demoGuardResult, type DemoBlockedResult } from "@/lib/auth/demo";
 import { requireWritableAuthContext } from "@/lib/services/auth-context";
 
 import { revalidatePath } from "next/cache";
@@ -31,6 +32,8 @@ export async function createAccountAction(
   _prev: AccountActionState,
   formData: FormData,
 ): Promise<AccountActionState> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   try {
     await createAccount(readInput(formData));
@@ -46,6 +49,8 @@ export async function updateAccountAction(
   _prev: AccountActionState,
   formData: FormData,
 ): Promise<AccountActionState> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   try {
@@ -58,7 +63,11 @@ export async function updateAccountAction(
   }
 }
 
-export async function deleteAccountAction(formData: FormData): Promise<void> {
+export async function deleteAccountAction(
+  formData: FormData,
+): Promise<DemoBlockedResult | void> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   await deleteAccount(id);

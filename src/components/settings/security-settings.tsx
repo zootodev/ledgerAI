@@ -15,6 +15,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/use-toast";
 import {
   confirmMfaAction,
   disableMfaAction,
@@ -41,6 +42,7 @@ export interface SecuritySettingsProps {
  * handed by the server, and disabling always requires a fresh code.
  */
 export function SecuritySettings({ mfaEnabled, factorName }: SecuritySettingsProps) {
+  const toast = useToast();
   const [enrollState, enrollAction, enrollPending] = useActionState(
     enrollMfaAction,
     initialEnroll,
@@ -60,7 +62,10 @@ export function SecuritySettings({ mfaEnabled, factorName }: SecuritySettingsPro
 
   const signOutEverywhere = () => {
     startSignOut(async () => {
-      await signOutEverywhereAction();
+      const result = await signOutEverywhereAction();
+      if (result?.reason === "demo") {
+        toast.error({ title: "Sign out everywhere failed", description: result.error });
+      }
     });
   };
 

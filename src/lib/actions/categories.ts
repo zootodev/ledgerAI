@@ -1,5 +1,6 @@
 "use server";
 
+import { demoGuardResult, type DemoBlockedResult } from "@/lib/auth/demo";
 import { requireWritableAuthContext } from "@/lib/services/auth-context";
 
 import { revalidatePath } from "next/cache";
@@ -26,6 +27,8 @@ export async function createCategoryAction(
   _prev: CategoryActionState,
   formData: FormData,
 ): Promise<CategoryActionState> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   try {
     await createCategory(readInput(formData));
@@ -41,6 +44,8 @@ export async function updateCategoryAction(
   _prev: CategoryActionState,
   formData: FormData,
 ): Promise<CategoryActionState> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   try {
@@ -53,7 +58,11 @@ export async function updateCategoryAction(
   }
 }
 
-export async function deleteCategoryAction(formData: FormData): Promise<void> {
+export async function deleteCategoryAction(
+  formData: FormData,
+): Promise<DemoBlockedResult | void> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   await deleteCategory(id);

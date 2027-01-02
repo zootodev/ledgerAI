@@ -19,6 +19,32 @@ export class DemoModeError extends Error {
   }
 }
 
+/** Normal, non-throwing result returned by demo-blocked server actions. */
+export interface DemoBlockedResult {
+  ok: false;
+  reason: "demo";
+  /** The usual demo notice, suitable for a form error or toast. */
+  error: string;
+}
+
+export function demoBlockedResult(
+  message = DEMO_UNAVAILABLE_MESSAGE,
+): DemoBlockedResult {
+  return { ok: false, reason: "demo", error: message };
+}
+
+/**
+ * First-statement guard for mutating server actions. Returns the standard demo
+ * result when the verified session is the demo account, or null to continue.
+ * Unlike assertNotDemo() this never throws, so Next/Sentry never records an
+ * expected demo refusal as an unhandled server-action crash.
+ */
+export async function demoGuardResult(
+  message = DEMO_UNAVAILABLE_MESSAGE,
+): Promise<DemoBlockedResult | null> {
+  return (await isDemoSession()) ? demoBlockedResult(message) : null;
+}
+
 export function isDemoModeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env[DEMO_MODE_ENABLED_ENV] === "true";
 }

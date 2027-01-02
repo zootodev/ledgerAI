@@ -1,5 +1,6 @@
 "use server";
 
+import { demoGuardResult } from "@/lib/auth/demo";
 import { requireWritableAuthContext } from "@/lib/services/auth-context";
 
 import { redirect } from "next/navigation";
@@ -54,6 +55,8 @@ export async function completeOnboardingAction(
   _prev: OnboardingActionState,
   formData: FormData,
 ): Promise<OnboardingActionState> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   const parsed = onboardingSchema.safeParse({
     name: String(formData.get("name") ?? ""),

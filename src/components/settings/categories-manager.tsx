@@ -14,6 +14,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils/cn";
 import {
   createCategoryAction,
@@ -30,6 +31,7 @@ export interface CategoriesManagerProps {
 
 export function CategoriesManager({ categories }: CategoriesManagerProps) {
   const router = useRouter();
+  const toast = useToast();
   const [formOpen, setFormOpen] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
   const [defaultType, setDefaultType] = React.useState<"income" | "expense">("expense");
@@ -65,7 +67,11 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
     if (!deleting) return;
     const fd = new FormData();
     fd.set("id", deleting.id);
-    await deleteCategoryAction(fd);
+    const result = await deleteCategoryAction(fd);
+    if (result?.reason === "demo") {
+      toast.error({ title: "Delete failed", description: result.error });
+      return;
+    }
     setDeleting(null);
     router.refresh();
   };

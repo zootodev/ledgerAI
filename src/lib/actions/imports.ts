@@ -20,10 +20,7 @@ import {
   consumeConfiguredLimit,
   RATE_LIMIT_EXCEEDED_MESSAGE,
 } from "@/lib/security/rate-limit";
-import {
-  isDemoSession,
-  DEMO_UNAVAILABLE_MESSAGE,
-} from "@/lib/auth/demo";
+import { demoBlockedResult, isDemoSession } from "@/lib/auth/demo";
 import { requireAuthContext } from "@/lib/services/auth-context";
 
 export interface ImportActionState {
@@ -118,7 +115,7 @@ function parseJsonObject(raw: string | null): Record<string, unknown> | null {
 export async function parsePdfImportAction(
   formData: FormData,
 ): Promise<PdfParseActionState> {
-  if (await isDemoSession()) return { error: DEMO_UNAVAILABLE_MESSAGE };
+  if (await isDemoSession()) return demoBlockedResult();
   try {
     const rawFile = formData.get("file");
     if (!(rawFile instanceof File)) {
@@ -164,7 +161,7 @@ export async function commitImportAction(
   _prev: ImportActionState,
   formData: FormData,
 ): Promise<ImportActionState> {
-  if (await isDemoSession()) return { error: DEMO_UNAVAILABLE_MESSAGE };
+  if (await isDemoSession()) return demoBlockedResult();
   try {
     const rawFile = formData.get("file");
     if (!(rawFile instanceof File)) {

@@ -128,7 +128,7 @@ const PROSE_WORDS = new Set([
   // connective/comparison glue used by the deterministic narrative templates
   // and natural restatement (bounded, non-figurative — a category SUBJECT must
   // still be a verified manifest category)
-  "vs", "versus", "broke", "categories",
+  "vs", "versus", "broke", "categories", "unchanged",
   // Phase 15 — complement (category remainder) prose. These are connective
   // words the deterministic complement answer and its natural restatements may
   // use when discussing "the remaining / other categories". They extend the

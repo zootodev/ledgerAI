@@ -306,7 +306,7 @@ const DELTA_MANIFEST: NarrationManifest = {
 };
 
 const DELTA_DETERMINISTIC_TEXT =
-  "Spending in August 2026 was ₦379,050. That's -8% vs the prior period (₦379,050 now vs ₦413,300 before).";
+  "Spending in August 2026 was ₦379,050, down 8% from the prior period (₦379,050 now vs ₦413,300 before).";
 
 describe("narrateAskV2 — Phase 12 verified delta narration", () => {
   it("accepts a narration that restates the verified prior-period delta", async () => {

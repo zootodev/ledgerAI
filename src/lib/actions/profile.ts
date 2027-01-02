@@ -1,5 +1,6 @@
 "use server";
 
+import { demoGuardResult } from "@/lib/auth/demo";
 import { requireWritableAuthContext } from "@/lib/services/auth-context";
 
 import { revalidatePath } from "next/cache";
@@ -14,6 +15,8 @@ export async function updateProfileAction(
   _prev: SettingsActionState,
   formData: FormData,
 ): Promise<SettingsActionState> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   try {
     const result = await updateOwnProfile(String(formData.get("name") ?? ""));

@@ -1,5 +1,6 @@
 "use server";
 
+import { demoGuardResult, type DemoBlockedResult } from "@/lib/auth/demo";
 import { requireWritableAuthContext } from "@/lib/services/auth-context";
 
 import { revalidatePath } from "next/cache";
@@ -41,6 +42,8 @@ export async function createTransactionAction(
   _prev: TransactionActionState,
   formData: FormData,
 ): Promise<TransactionActionState> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   try {
     await createTransaction(readInput(formData));
@@ -56,6 +59,8 @@ export async function updateTransactionAction(
   _prev: TransactionActionState,
   formData: FormData,
 ): Promise<TransactionActionState> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   try {
@@ -68,7 +73,11 @@ export async function updateTransactionAction(
 }
 
 /** Delete a transaction owned by the session business. */
-export async function deleteTransactionAction(formData: FormData): Promise<void> {
+export async function deleteTransactionAction(
+  formData: FormData,
+): Promise<DemoBlockedResult | void> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   await deleteTransaction(id);
@@ -79,6 +88,8 @@ export async function deleteTransactionAction(formData: FormData): Promise<void>
 export async function confirmTransactionCategoryAction(
   formData: FormData,
 ): Promise<TransactionActionState> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   try {
@@ -97,6 +108,8 @@ export async function confirmTransactionCategoryAction(
 export async function setTransactionCategoryAction(
   formData: FormData,
 ): Promise<TransactionActionState> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   const id = String(formData.get("id") ?? "");
   const raw = String(formData.get("categoryId") ?? "").trim();

@@ -128,7 +128,7 @@ const REAL_CASES: {
   {
     label: "account A (August ₦379,050, vacant September)",
     priorAnswer:
-      "Spending in August 2026 was ₦379,050. That's -8% vs the prior period (₦379,050 now vs ₦413,300 before).",
+      "Spending in August 2026 was ₦379,050, down 8% from the prior period (₦379,050 now vs ₦413,300 before).",
     figure: 379_050,
     categories: [
       ["cat-rent", "Rent", 150_000],

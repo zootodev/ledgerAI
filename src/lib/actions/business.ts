@@ -1,5 +1,6 @@
 "use server";
 
+import { demoGuardResult } from "@/lib/auth/demo";
 import { requireWritableAuthContext } from "@/lib/services/auth-context";
 
 import { revalidatePath } from "next/cache";
@@ -23,6 +24,8 @@ export async function updateBusinessAction(
   _prev: SettingsActionState,
   formData: FormData,
 ): Promise<SettingsActionState> {
+  const demo = await demoGuardResult();
+  if (demo) return demo;
   await requireWritableAuthContext();
   const input: UpdateBusinessInput = {
     name: String(formData.get("name") ?? ""),

@@ -280,7 +280,11 @@ export function TransactionsView({
     try {
       const fd = new FormData();
       fd.set("id", deleteTarget.id);
-      await deleteTransactionAction(fd);
+      const result = await deleteTransactionAction(fd);
+      if (result?.reason === "demo") {
+        toast.error({ title: "Delete failed", description: result.error });
+        return;
+      }
       setDeleteTarget(null);
       toast.success({ title: "Transaction deleted" });
       router.refresh();

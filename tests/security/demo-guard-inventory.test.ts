@@ -85,6 +85,7 @@ function callNames(node: ts.Node): Set<string> {
 
 const demoGuards = new Set([
   "assertNotDemo",
+  "demoGuardResult",
   "isDemoSession",
   "requireWritableAuthContext",
 ]);

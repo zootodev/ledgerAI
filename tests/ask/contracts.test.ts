@@ -10,6 +10,7 @@ import {
   expenseImpactResultSchema,
   narrationManifestSchema,
   narrationPlanSchema,
+  categoryDistributionResultSchema,
 } from "@/lib/ask/contracts";
 
 /** A canonically-valid generic query proposal. */
@@ -135,6 +136,19 @@ describe("tool result contracts", () => {
         balance: 2_000_000,
       }).balance,
     ).toBe(2_000_000);
+  });
+
+  it("accepts an empty category distribution for a period with no spending", () => {
+    const result = categoryDistributionResultSchema.safeParse({
+      meta: {
+        source: "deterministic_finance_engine",
+        currency: "NGN",
+        period: { from: "2026-11-01", to: "2026-11-30", label: "November 2026" },
+      },
+      total: 0,
+      breakdown: [],
+    });
+    expect(result.success).toBe(true);
   });
 
   it("rejects a model-authored source (results are verified only)", () => {

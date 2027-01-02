@@ -99,18 +99,21 @@ export function EmailConfirmCard({
 export interface EmailConfirmErrorProps {
   /** The validated link type, or null when the URL carried none/unknown. */
   type: EmailOtpType | null;
+  /** Render the read-only demo notice instead of the dead-link copy. */
+  demo?: boolean;
 }
 
 /**
- * Dead-link state for /auth/confirm: the link expired, was already used, was
- * truncated, or carried an unrecognized type.
+ * Dead-link or demo state for /auth/confirm: the link expired, was already
+ * used, was truncated, carried an unrecognized type, or belongs to the shared
+ * read-only demo account.
  *
  * Rendered *in place* rather than redirecting to /login — the proxy sends a
  * signed-in visitor away from /login (to /overview or the 2FA challenge), so a
  * redirect made the failure look like nothing happened at all. Nothing from the
  * URL is echoed and there is no token to submit, so the page stays inert.
  */
-export function EmailConfirmError({ type }: EmailConfirmErrorProps) {
+export function EmailConfirmError({ type, demo = false }: EmailConfirmErrorProps) {
   const { label, href } = type === "recovery" ? RESET_ACTION : RESEND_ACTION;
 
   return (
@@ -119,14 +122,16 @@ export function EmailConfirmError({ type }: EmailConfirmErrorProps) {
         <AlertTriangle className="h-5 w-5" aria-hidden="true" />
       </span>
       <h1 className="mt-4 text-xl font-semibold text-foreground">
-        This link has expired or was already used
+        {demo ? "This action isn’t available in the demo" : "This link has expired or was already used"}
       </h1>
       <p className="mt-1 text-sm text-muted">
-        Email links can only be used once and expire shortly after they are sent.
+        {demo
+          ? "You’re viewing demo data. Changes aren’t saved — create your own account to continue."
+          : "Email links can only be used once and expire shortly after they are sent."}
       </p>
 
-      <a href={href} className={`${CTA_CLASSES} mt-6`}>
-        {label}
+      <a href={demo ? "/overview" : href} className={`${CTA_CLASSES} mt-6`}>
+        {demo ? "Back to demo" : label}
       </a>
 
       <p className="mt-6 text-center text-xs text-muted">

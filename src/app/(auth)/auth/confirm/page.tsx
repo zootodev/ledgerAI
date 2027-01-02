@@ -3,6 +3,7 @@ import {
   EmailConfirmCard,
   EmailConfirmError,
 } from "@/components/auth/email-confirm-card";
+import { isDemoSession } from "@/lib/auth/demo";
 import { getAppBaseUrl } from "@/lib/auth/app-url";
 import { parseEmailOtpType } from "@/lib/auth/email-otp";
 import { resolveInternalNext } from "@/lib/auth/redirect";
@@ -49,6 +50,12 @@ export default async function ConfirmEmailPage({
   const rawNext = typeof params.next === "string" ? params.next : "";
 
   const type = parseEmailOtpType(rawType);
+
+  // Demo sessions are read-only: render the usual demo notice instead of a
+  // button that would attempt to consume a one-time email token.
+  if (await isDemoSession()) {
+    return <EmailConfirmError type={type} demo />;
+  }
 
   // Failure surface: the action bounced back with an error, or the link itself
   // is unusable (no token / unrecognized type). A known `type` selects the
