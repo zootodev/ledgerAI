@@ -64,7 +64,7 @@ describe("askV2PolicyDecision — tool-key allow-list", () => {
 describe("askV2PolicyDecision — unsupported tools", () => {
   it("refuses search_transactions until a deterministic engine path exists", () => {
     const decision = askV2PolicyDecision({ tool: "search_transactions", query: "kwame" });
-    expect(decision).toEqual({ kind: "unsupported", reason: "not_supported" });
+    expect(decision).toEqual({ kind: "unsupported", reason: "raw_transaction_search" });
   });
 });
 

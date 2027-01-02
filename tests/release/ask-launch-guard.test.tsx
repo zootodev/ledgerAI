@@ -1,12 +1,10 @@
 // ============================================================
 // LedgerAI — Ask launch guard
 // ------------------------------------------------------------
-// One file that locks the LAUNCH POSTURE of the deliberately hidden
-// Ask feature:
-//   - it is not navigable (no sidebar entry);
-//   - the hidden routes are kept out of search indexes;
-//   - the v1/v2 server gates default OFF and accept only explicit
-//     truthy values.
+// One file that locks the launch posture of Ask:
+//   - Ask is a gated Analysis navigation item;
+//   - /ask-v2 stays behind sign-in and outside the sitemap;
+//   - /ask is noindex while its full v2/provider gate defaults OFF.
 //
 // Deeper behavioural coverage lives in the focused suites (nav
 // constants, route redirects, disabled-action no-side-effects, RLS,
@@ -30,26 +28,23 @@ function env(values: Record<string, string>): NodeJS.ProcessEnv {
   return values as unknown as NodeJS.ProcessEnv;
 }
 
-describe("Ask is not navigable at launch", () => {
-  it("never appears in the navigation model", () => {
-    for (const item of NAV_ITEMS) {
-      expect(item.href.startsWith("/ask")).toBe(false);
-      expect(item.label.toLowerCase()).not.toContain("ask");
-    }
+describe("Ask navigation model", () => {
+  it("places Ask under Analysis at /ask-v2", () => {
+    expect(NAV_ITEMS.find((item) => item.href === "/ask-v2")).toMatchObject({
+      label: "Ask",
+      section: "analysis",
+    });
   });
 });
 
-describe("hidden Ask routes are kept out of search indexes", () => {
-  const cases: Array<[string, typeof askMetadata]> = [
-    ["/ask", askMetadata],
-    ["/ask-v2", askV2Metadata],
-  ];
+describe("Ask search metadata", () => {
+  it("keeps the retired /ask route noindex", () => {
+    expect(askMetadata.robots).toMatchObject({ index: false, follow: false });
+  });
 
-  for (const [path, meta] of cases) {
-    it(`${path} is robots noindex, nofollow`, () => {
-      expect(meta.robots).toMatchObject({ index: false, follow: false });
-    });
-  }
+  it("does not add robots noindex to the signed-in /ask-v2 page", () => {
+    expect(askV2Metadata.robots).toBeUndefined();
+  });
 });
 
 describe("Ask server gates default OFF", () => {

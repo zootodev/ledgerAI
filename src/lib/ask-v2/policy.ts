@@ -58,7 +58,10 @@ export type AskV2PolicyDecision =
       toolKeys: AskV2ToolKeys;
     }
   | { kind: "clarification"; reason: "ambiguous_financial_metric" | "needs_subject" | "ambiguous_amount" }
-  | { kind: "unsupported"; reason: "not_financial" | "not_supported" };
+  | {
+      kind: "unsupported";
+      reason: "not_financial" | "not_supported" | "raw_transaction_search";
+    };
 
 /** Static capability map: v2 tool -> allow-listed canonical internal keys.
  * The model may never influence these (mirrors ask/compiler's map). */
@@ -163,7 +166,7 @@ export function ownedCategorySet(
  *
  * COMPATIBILITY fallback (Phase 9D): a row with no valid anchor (pre-9E history
  * or non-ask-v2 turns) still contributes categories recovered from OUR OWN
- * deterministic narration. Retained this phase; removable later.
+ *  deterministic narration. Retained for compatibility.
  *
  * Phase 15: a distribution context is established by any anchor whose intent is
  * a ranking/distribution answer, OR by our own deterministic distribution
@@ -225,7 +228,7 @@ export function askV2PolicyDecision(
   // No deterministic engine path exists for text search in Phase 2 — refuse
   // honestly rather than inventing a result.
   if (proposal.tool === "search_transactions") {
-    return { kind: "unsupported", reason: "not_supported" };
+    return { kind: "unsupported", reason: "raw_transaction_search" };
   }
 
   // F-1 (Phase 27B-1): a goal_impact delta is a financial amount. It must be

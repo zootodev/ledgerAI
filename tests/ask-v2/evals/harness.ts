@@ -17,8 +17,11 @@ import { narrateAskV2 } from "@/lib/ask-v2/narrator";
 import {
   clarificationText,
   conversationTitle,
-  UNSUPPORTED_ANSWER,
 } from "@/lib/finance/assistant";
+import type { AskV2UnsupportedReason } from "@/lib/ask-v2/contracts";
+import {
+  askV2OutOfScopeText,
+} from "@/lib/ask-v2/out-of-scope";
 import {
   persistAssistantExchange,
   findRecentOwnedExchanges,
@@ -177,10 +180,20 @@ export function createScriptedRuntime() {
  * Turn runner — mirrors askV2Ask wiring
  * ------------------------------------------------------------ */
 
-function unsupportedText(reason: "not_financial" | "not_supported"): string {
-  return reason === "not_supported"
-    ? "LedgerAI can analyse your income, expenses, profit, balance, transactions, and spending by category, but cannot search raw transaction text in this phase."
-    : UNSUPPORTED_ANSWER;
+function unsupportedText(reason: AskV2UnsupportedReason): string {
+  switch (reason) {
+    case "not_financial":
+    case "off_topic":
+      return askV2OutOfScopeText("off_topic");
+    case "investment_advice":
+    case "tax_or_legal":
+    case "forecast":
+      return askV2OutOfScopeText(reason);
+    case "raw_transaction_search":
+      return "I can summarize your income, expenses, profit, balance, transactions, and spending by category, but I can't search individual transaction descriptions.";
+    case "not_supported":
+      return "I can't answer that question yet. I can help with income, expenses, profit, balance, transactions, and spending by category.";
+  }
 }
 
 function interpretationRunFailure(
@@ -342,7 +355,7 @@ export async function runTurn(input: TurnInput): Promise<TurnEvidence> {
     evidence.finalResponse =
       decision.kind === "clarification"
         ? clarificationText(decision.reason)
-        : unsupportedText("not_supported");
+        : unsupportedText(decision.reason);
     evidence.pass = true;
     return evidence;
   }

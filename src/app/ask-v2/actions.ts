@@ -67,7 +67,6 @@ import { buildFactManifest } from "@/lib/finance/facts";
 import {
   clarificationText,
   conversationTitle,
-  UNSUPPORTED_ANSWER,
 } from "@/lib/finance/assistant";
 import { askV2PolicyDecision, askV2PolicyContextFromExchanges } from "@/lib/ask-v2/policy";
 import { buildAskV2Anchor } from "@/lib/ask-v2/anchor";
@@ -78,14 +77,20 @@ import {
   type AskV2Request,
   type AskV2Response,
   type AskV2PlanOutcome,
+  type AskV2UnsupportedReason,
 } from "@/lib/ask-v2/contracts";
 import {
   ASK_V2_DAILY_GLOBAL_LIMIT,
   ASK_V2_DAILY_QUOTA_ERROR,
   ASK_V2_DAILY_USER_LIMIT,
+  getAskV2MinuteQuota,
   getAskV2DailyQuota,
 } from "@/lib/ask-v2/quota";
 import { deterministicAskV2Proposal } from "@/lib/ask-v2/deterministic-fallback";
+import {
+  askV2OutOfScopeText,
+  classifyAskV2OutOfScope,
+} from "@/lib/ask-v2/out-of-scope";
 
 /* ------------------------------------------------------------
  * Phase 3 message surface (LLM-first)
@@ -100,11 +105,20 @@ const askV2AskInputSchema = z
 type AskV2AskInput = z.infer<typeof askV2AskInputSchema>;
 
 /** Stable, honest message for capabilities the engine does not yet expose. */
-function unsupportedText(reason: "not_financial" | "not_supported"): string {
-  if (reason === "not_supported") {
-    return "LedgerAI can analyse your income, expenses, profit, balance, transactions, and spending by category, but cannot search raw transaction text in this phase.";
+function unsupportedText(reason: AskV2UnsupportedReason): string {
+  switch (reason) {
+    case "investment_advice":
+    case "tax_or_legal":
+    case "forecast":
+    case "off_topic":
+      return askV2OutOfScopeText(reason);
+    case "not_financial":
+      return askV2OutOfScopeText("off_topic");
+    case "raw_transaction_search":
+      return "I can summarize your income, expenses, profit, balance, transactions, and spending by category, but I can't search individual transaction descriptions.";
+    case "not_supported":
+      return "I can't answer that question yet. I can help with income, expenses, profit, balance, transactions, and spending by category.";
   }
-  return UNSUPPORTED_ANSWER;
 }
 
 function interpretationRunFailure(
@@ -268,11 +282,28 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
   if (demo) return demoResponse();
   if (!isAskV2Available()) return v2DisabledResponse();
   const auth = await requireAuthContext();
+  const parsedInput = askV2AskInputSchema.safeParse(input);
+  if (parsedInput.success) {
+    const outOfScope = classifyAskV2OutOfScope(parsedInput.data.message);
+    if (outOfScope) {
+      return {
+        disposition: "unsupported",
+        reason: outOfScope,
+        text: askV2OutOfScopeText(outOfScope),
+        conversationId: null,
+      };
+    }
+  }
+
   let quota;
+  let minuteQuota;
   try {
-    quota = await getAskV2DailyQuota(auth.prisma, auth.business.id);
+    [quota, minuteQuota] = await Promise.all([
+      getAskV2DailyQuota(auth.prisma, auth.business.id),
+      getAskV2MinuteQuota(auth.prisma, auth.business.id),
+    ]);
   } catch (error) {
-    console.error("[ask-v2] daily quota check failed", {
+    console.error("[ask-v2] quota check failed", {
       error: error instanceof Error ? error.name : "unknown",
     });
     return {
@@ -296,13 +327,43 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
       questionsRemaining: quota.questionsRemaining,
     };
   }
+  if (!minuteQuota.allowed) {
+    return {
+      disposition: "unsupported",
+      reason: "not_supported",
+      text: ASK_V2_DAILY_QUOTA_ERROR,
+      conversationId: null,
+      questionsRemaining: quota.questionsRemaining,
+    };
+  }
 
-  const response = await runAskV2Ask(input, auth);
+  const interpreterAttempt = { occurred: false };
+  let response = await runAskV2Ask(input, auth, interpreterAttempt);
+  if (interpreterAttempt.occurred && response.disposition !== "answer") {
+    const parsed = askV2AskInputSchema.parse(input);
+    try {
+      const persisted = await persistAssistantExchange(
+        auth.prisma,
+        auth.business.id,
+        parsed.conversationId ?? null,
+        "Ask",
+        parsed.message,
+        response.text,
+      );
+      response = { ...response, conversationId: persisted.conversationId };
+    } catch (error) {
+      if (error instanceof ConversationNotFoundError) {
+        response = goneResponse();
+      } else {
+        throw error;
+      }
+    }
+  }
   return {
     ...response,
     questionsRemaining: Math.max(
       0,
-      quota.questionsRemaining - (response.disposition === "answer" ? 1 : 0),
+      quota.questionsRemaining - (interpreterAttempt.occurred ? 1 : 0),
     ),
   };
 }
@@ -310,6 +371,7 @@ export async function askV2Ask(input: AskV2AskInput): Promise<AskV2Response> {
 async function runAskV2Ask(
   input: AskV2AskInput,
   auth: Awaited<ReturnType<typeof requireAuthContext>>,
+  interpreterAttempt: { occurred: boolean },
 ): Promise<AskV2Response> {
 
   const traceId = newTraceId();
@@ -378,6 +440,7 @@ async function runAskV2Ask(
     ]);
 
   const interpreterStart = performance.now();
+  interpreterAttempt.occurred = true;
   let interpretation = await interpretAskV2({
     message,
     history,
@@ -445,7 +508,11 @@ async function runAskV2Ask(
         text: clarificationText(interpretation.reason),
         conversationId: null,
       };
-    case "unsupported":
+    case "unsupported": {
+      const reason =
+        interpretation.reason === "not_financial"
+          ? "off_topic"
+          : interpretation.reason;
       emitV2Trace({
         ...interpreterTraceFields,
         resultKind: "unsupported",
@@ -455,10 +522,11 @@ async function runAskV2Ask(
       });
       return {
         disposition: "unsupported",
-        reason: interpretation.reason,
-        text: unsupportedText(interpretation.reason),
+        reason,
+        text: unsupportedText(reason),
         conversationId: null,
       };
+    }
     case "provider_unavailable":
     case "provider_timeout":
     case "invalid_provider_output":

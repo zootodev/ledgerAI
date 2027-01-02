@@ -6,6 +6,8 @@ import { Toaster } from "@/components/ui/toast";
 import { IdleSessionGuard } from "@/components/auth/idle-session-guard";
 import { resolveSessionLimits } from "@/lib/auth/session-limits";
 import { siteUrl } from "@/lib/site";
+import { isAskV2Available } from "@/lib/ask-v2/config";
+import { AskV2AvailabilityProvider } from "@/components/layout/ask-v2-availability";
 import "./globals.css";
 
 const bricolage = localFont({
@@ -60,7 +62,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-NG" className={`${bricolage.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
-        {children}
+        <AskV2AvailabilityProvider available={isAskV2Available()}>
+          {children}
+        </AskV2AvailabilityProvider>
         <IdleSessionGuard idleMs={idleMs} />
         <Toaster />
         <SpeedInsights />

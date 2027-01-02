@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { NAV_SECTIONS } from "@/constants/navigation";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils/cn";
+import { useAskV2Availability } from "@/components/layout/ask-v2-availability";
 
 export interface SidebarProps extends React.HTMLAttributes<HTMLElement> {
   onNavigate?: () => void;
@@ -59,15 +60,19 @@ function SidebarNavLink({
 
 export function Sidebar({ onNavigate, demo = null, className }: SidebarProps) {
   const pathname = usePathname();
+  const askAvailable = useAskV2Availability();
 
   return (
     <nav aria-label="Main" className={cn("flex h-full flex-col gap-5 px-3 py-5", className)}>
       {NAV_SECTIONS.map((section) => {
-        const items = demo !== false
+        const demoFilteredItems = demo !== false
           ? section.items.filter(
               (item) => item.href !== "/import" && !item.href.startsWith("/ask"),
             )
           : section.items;
+        const items = askAvailable
+          ? demoFilteredItems
+          : demoFilteredItems.filter((item) => item.href !== "/ask-v2");
         if (items.length === 0) return null;
         return (
           <div key={section.title} className="flex flex-col">

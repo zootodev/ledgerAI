@@ -319,7 +319,7 @@ describe("Phase 14.2 — fresh-turn aggregate ranking period resolution (prompt 
     await interpretAskV2({ message: "hi there", history: [], now: NOW, ai: runtime(interpreter) });
     const system = providerPayloads(interpreter).system.replace(/\s+/g, " ");
 
-    expect(ASK_V2_INTERPRETER_PROMPT_VERSION).toBe("ask-v2-interpreter/v7");
+    expect(ASK_V2_INTERPRETER_PROMPT_VERSION).toBe("ask-v2-interpreter/v8");
     expect(system).toContain("For aggregate ranking or distribution requests");
     expect(system).toContain('"category_ranking" or "expense_breakdown" without a category');
     expect(system).toContain('conversation history provides no relevant period to inherit, default to "thisYear"');
@@ -376,7 +376,7 @@ describe("interpretAskV2 — Phase 15 category complement ('remaining categories
     await interpretAskV2({ message: "hi there", history: [], now: NOW, ai: runtime(interpreter) });
     const system = providerPayloads(interpreter).system.replace(/\s+/g, " ");
 
-    expect(ASK_V2_INTERPRETER_PROMPT_VERSION).toBe("ask-v2-interpreter/v7");
+    expect(ASK_V2_INTERPRETER_PROMPT_VERSION).toBe("ask-v2-interpreter/v8");
     expect(system).toContain('"scope"?');
     expect(system).toContain('"scope":"complement"');
     expect(system).toContain("the aggregate remainder");

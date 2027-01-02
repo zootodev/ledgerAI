@@ -10,14 +10,14 @@
 //   3. import draft expiry and safe resume
 //   4. reports account filter (valid / invalid / foreign)
 //   5. CSV export preserves range + account scope
-//   6. authenticated /ask and /ask-v2 404 instead of redirecting
+//   6. authenticated Ask routes 404 when the Ask v2 gate is off
 //   7. signed-out /ask follows ordinary login protection
 //
 // It complements the focused unit suites; where a journey is also
 // covered in depth there, this file asserts the integrated contract.
 // ============================================================
 
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
 const mocks = vi.hoisted(() => {
   class AuthorizationError extends Error {}
@@ -100,6 +100,7 @@ import {
 
 const OWNED = "11111111-1111-4111-8111-111111111111";
 const FOREIGN = "99999999-9999-4999-8999-999999999999";
+const ORIGINAL_ASK_V2_ENABLED = process.env.ASK_V2_ENABLED;
 
 const SESSION = {
   user: { id: "user-1", name: "Ada Lovelace", email: "ada@example.com" },
@@ -164,6 +165,11 @@ beforeEach(() => {
     retryAfterSeconds: 0,
   });
   SESSION.prisma.account.findFirst.mockResolvedValue({ name: "Main account" });
+});
+
+afterEach(() => {
+  if (ORIGINAL_ASK_V2_ENABLED === undefined) delete process.env.ASK_V2_ENABLED;
+  else process.env.ASK_V2_ENABLED = ORIGINAL_ASK_V2_ENABLED;
 });
 
 /* ------------------------------------------------------------------ */
@@ -335,9 +341,9 @@ describe("journey 5 — CSV export scope", () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* 6 + 7. Ask is hidden                                           */
+/* 6 + 7. Ask route auth and disabled gate                          */
 /* ------------------------------------------------------------------ */
-describe("journeys 6 & 7 — Ask stays hidden and normally protected", () => {
+describe("journeys 6 & 7 — Ask is normally protected", () => {
   const askRoutes: Array<[string, () => Promise<unknown>]> = [
     ["/ask", () => AskPage()],
     ["/ask-v2", () => AskV2Page()],
@@ -345,6 +351,7 @@ describe("journeys 6 & 7 — Ask stays hidden and normally protected", () => {
 
   for (const [route, run] of askRoutes) {
     it(`404s an authenticated ${route} visit instead of redirecting to the app`, async () => {
+      process.env.ASK_V2_ENABLED = "false";
       await expect(run()).rejects.toThrow("NEXT_NOT_FOUND");
       expect(mocks.notFound).toHaveBeenCalled();
       expect(mocks.redirect).not.toHaveBeenCalled();

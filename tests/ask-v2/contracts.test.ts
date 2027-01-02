@@ -228,7 +228,7 @@ describe("askV2ResponseSchema — API response boundary", () => {
       {
         disposition: "unsupported",
         reason: "not_supported",
-        text: "A capability is not in this phase.",
+        text: "I can't answer that question yet.",
         conversationId: null,
       },
     ];

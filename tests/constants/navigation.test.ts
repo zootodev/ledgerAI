@@ -10,17 +10,16 @@ describe("navigation constants", () => {
       "/expenses",
       "/reports",
       "/insights",
+      "/ask-v2",
       "/import",
       "/settings",
     ]);
   });
 
-  it("never exposes the hidden Ask surfaces in navigation", () => {
-    for (const item of NAV_ITEMS) {
-      expect(item.href.startsWith("/ask")).toBe(false);
-      expect(item.label.toLowerCase()).not.toContain("ask");
-      expect(item.badge).toBeUndefined();
-    }
+  it("places the gated Ask entry under Analysis", () => {
+    expect(
+      NAV_SECTIONS.find((section) => section.title === "Analysis")?.items,
+    ).toContainEqual(expect.objectContaining({ label: "Ask", href: "/ask-v2" }));
   });
 
   it("every item is routed through a section exactly once", () => {

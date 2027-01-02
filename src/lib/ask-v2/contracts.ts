@@ -177,6 +177,11 @@ export type AskV2ClarificationReason = z.infer<
 export const askV2UnsupportedReasonSchema = z.enum([
   "not_financial",
   "not_supported",
+  "investment_advice",
+  "tax_or_legal",
+  "forecast",
+  "off_topic",
+  "raw_transaction_search",
 ]);
 export type AskV2UnsupportedReason = z.infer<
   typeof askV2UnsupportedReasonSchema
@@ -186,6 +191,11 @@ export type AskV2UnsupportedReason = z.infer<
 export const askV2ResponseUnsupportedReasonSchema = z.enum([
   "not_financial",
   "not_supported",
+  "investment_advice",
+  "tax_or_legal",
+  "forecast",
+  "off_topic",
+  "raw_transaction_search",
   "demo",
 ]);
 

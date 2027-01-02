@@ -8,6 +8,7 @@ import {
   ChartSpline,
   Upload,
   Settings,
+  MessageCircle,
 } from "lucide-react";
 
 export interface NavItem {
@@ -26,9 +27,8 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Expenses", href: "/expenses", icon: TrendingDown, section: "main" },
   { label: "Reports", href: "/reports", icon: FileBarChart, section: "analysis" },
   { label: "Insights", href: "/insights", icon: ChartSpline, section: "analysis" },
-  // Phase 5: the Ask feature is intentionally absent from navigation while it
-  // is incomplete. The /ask and /ask-v2 routes exist but answer 404; do not
-  // re-add a nav item until Ask ships as a finished product surface.
+  // Ask is available only when its server-side v2/provider gate is enabled.
+  { label: "Ask", href: "/ask-v2", icon: MessageCircle, section: "analysis" },
   { label: "Import", href: "/import", icon: Upload, section: "manage" },
   { label: "Settings", href: "/settings", icon: Settings, section: "manage" },
 ];
